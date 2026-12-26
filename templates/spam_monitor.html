@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block title %}Spam Monitor — MailBox Pro{% endblock %}
+
+{% block content %}
+<div class="page-container" style="max-width: 880px">
+
+  <div class="page-header">
+    <h1><i class="fas fa-bell" style="color: var(--accent)"></i> Spam monitor</h1>
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+      <a href="{{ url_for('dashboard') }}" class="btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
+      <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+        <i class="theme-icon fas fa-moon"></i>
+      </button>
+      <a href="{{ url_for('logout') }}" class="icon-btn" title="Logout">
+        <i class="fas fa-sign-out-alt"></i>
+      </a>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2><i class="fas fa-shield-alt" style="color: var(--accent)"></i> Alert settings</h2>
+      <span class="badge badge-neutral" id="monitorStatusBadge">Loading…</span>
+    </div>
+
+    <div class="card-body">
+      <form id="spamMonitorForm">
+
+        <!-- Telegram -->
+        <div class="field">
+          <label for="telegramUsername">Telegram username</label>
+          <div class="input-prefix">
+            <span>@</span>
+            <input
+              type="text"
+              id="telegramUsername"
+              name="telegram_username"
+              class="input"
+              placeholder="your_username"
+              autocomplete="off"
+            />
+          </div>
+          <p class="field-hint">
+            Used with CallMeBot to send you alerts. Message
+            <a href="https://t.me/CallMeBot" target="_blank" rel="noopener">@CallMeBot</a>
+            once to activate, then enter your username here.
+          </p>
+        </div>
+
+        <!-- Email account -->
+        <div class="field">
+          <label for="emailAccountSelect">Email account to monitor</label>
+          <select id="emailAccountSelect" name="selected_email_account" class="select">
+            <option value="">— Select an account —</option>
+          </select>
+          <p class="field-hint">The spam folder of this account will be checked.</p>
+        </div>
+
+        <!-- Senders -->
+        <div class="field">
+          <label for="spamSenderNames">Senders to watch for</label>
+          <textarea
+            id="spamSenderNames"
+            name="spam_sender_names"
+            class="textarea"
+            placeholder="One sender per line, e.g.&#10;promo@example.com&#10;Newsletter Name"
+          ></textarea>
+          <p class="field-hint">One per line. Matches are case-insensitive and partial.</p>
+        </div>
+
+        <!-- Active toggle -->
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Enable monitoring</div>
+            <div class="setting-desc">Background checks run every 5 minutes while enabled.</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="spamMonitorActive" name="spam_monitor_active" />
+            <span class="switch-slider"></span>
+          </label>
+        </div>
+
+        <div class="form-actions">
+          <button type="button" class="btn" id="testBtn">
+            <i class="fas fa-paper-plane"></i> Send test alert
+          </button>
+          <button type="submit" class="btn btn-primary" id="saveBtn">
+            <i class="fas fa-save"></i> Save settings
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top: 20px">
+    <div class="card-header">
+      <h2><i class="fas fa-info-circle" style="color: var(--accent)"></i> How it works</h2>
+    </div>
+    <div class="card-body">
+      <ol class="how-list">
+        <li>Add your Telegram username and connect with <strong>@CallMeBot</strong>.</li>
+        <li>Choose the email account whose <em>Spam / Junk</em> folder should be watched.</li>
+        <li>List sender names or addresses you want to be alerted about.</li>
+        <li>Enable monitoring and save. Alerts are sent via Telegram when a match is found.</li>
+      </ol>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+
+  var accounts = [];
+
+  function setStatusBadge(active) {
+    var b = $("monitorStatusBadge");
+    if (active) {
+      b.className = "badge badge-success";
+      b.innerHTML = '<i class="fas fa-circle" style="font-size:8px;margin-right:5px"></i>Monitoring on';
+    } else {
+      b.className = "badge badge-neutral";
+      b.innerHTML = '<i class="fas fa-circle" style="font-size:8px;margin-right:5px"></i>Monitoring off';
+    }
+  }
+
+  function loadAccounts() {
+    return fetch("/api/email_accounts")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        accounts = d.accounts || [];
+        var sel = $("emailAccountSelect");
+        var html = '<option value="">— Select an account —</option>';
+        accounts.forEach(function (a) {
+          html += '<option value="' + a.id + '">' + esc(a.email_address) + "</option>";
+        });
+        sel.innerHTML = html;
+      })
+      .catch(function () {
+        $("emailAccountSelect").innerHTML = '<option value="">Failed to load accounts</option>';
+      });
+  }
+
+  function loadSettings() {
+    return fetch("/user/spam_monitor")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        $("telegramUsername").value = d.telegram_username || "";
+        $("spamSenderNames").value = d.spam_sender_names || "";
+        $("spamMonitorActive").checked = !!d.spam_monitor_active;
+        if (d.selected_email_account) {
+          $("emailAccountSelect").value = String(d.selected_email_account);
+        }
+        setStatusBadge(!!d.spam_monitor_active);
+      })
+      .catch(function () {
+        showNotification("Failed to load settings", "error");
+      });
+  }
+
+  $("spamMonitorForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var payload = {
+      telegram_username: $("telegramUsername").value.trim().replace(/^@+/, ""),
+      spam_sender_names: $("spamSenderNames").value,
+      spam_monitor_active: $("spamMonitorActive").checked,
+      selected_email_account: $("emailAccountSelect").value
+        ? parseInt($("emailAccountSelect").value, 10)
+        : null
+    };
+
+    if (payload.spam_monitor_active && !payload.telegram_username) {
+      showNotification("Telegram username is required to enable monitoring", "error");
+      return;
+    }
+    if (payload.spam_monitor_active && !payload.selected_email_account) {
+      showNotification("Select an email account to monitor", "error");
+      return;
+    }
+
+    var btn = $("saveBtn");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving…';
+
+    fetch("/user/spam_monitor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Save settings';
+        if (d.success) {
+          showNotification("Settings saved", "success");
+          setStatusBadge(payload.spam_monitor_active);
+        } else {
+          showNotification(d.error || "Failed to save settings", "error");
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-save"></i> Save settings';
+        showNotification("Network error", "error");
+      });
+  });
+
+  $("testBtn").addEventListener("click", function () {
+    var payload = {
+      telegram_username: $("telegramUsername").value.trim().replace(/^@+/, ""),
+      email_account_id: $("emailAccountSelect").value
+        ? parseInt($("emailAccountSelect").value, 10)
+        : null,
+      sender_names: $("spamSenderNames").value
+    };
+    if (!payload.telegram_username) {
+      showNotification("Enter your Telegram username first", "error");
+      return;
+    }
+    if (!payload.email_account_id) {
+      showNotification("Select an email account first", "error");
+      return;
+    }
+    var btn = $("testBtn");
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Testing…';
+
+    fetch("/user/test_spam_monitor", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send test alert';
+        if (d.success) {
+          var msg = d.message || "Test completed";
+          if (d.call_sent === false) msg += " (Telegram call failed)";
+          showNotification(msg, d.call_sent === false ? "info" : "success");
+        } else {
+          showNotification(d.error || "Test failed", "error");
+        }
+      })
+      .catch(function () {
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fas fa-paper-plane"></i> Send test alert';
+        showNotification("Network error", "error");
+      });
+  });
+
+  // Boot: load accounts first, then settings so the select value sticks
+  loadAccounts().then(loadSettings);
+})();
+</script>
+{% endblock %}

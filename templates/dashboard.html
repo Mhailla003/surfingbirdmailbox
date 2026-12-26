@@ -1,0 +1,954 @@
+{% extends "base.html" %}
+{% block title %}MailBox Pro — Inbox{% endblock %}
+
+{% block content %}
+<div class="app-shell" id="appShell">
+
+  <!-- ================= TOPBAR ================= -->
+  <header class="topbar">
+    <button class="icon-btn" id="menuBtn" title="Toggle sidebar" aria-label="Toggle sidebar">
+      <i class="fas fa-bars"></i>
+    </button>
+
+    <div class="brand">
+      <div class="brand-mark"><i class="fas fa-envelope"></i></div>
+      <span>MailBox Pro</span>
+    </div>
+
+    <div class="search-wrap">
+      <i class="fas fa-search search-icon"></i>
+      <input type="text" id="searchInput" class="search-input" placeholder="Search mail…" autocomplete="off" />
+      <button class="search-clear hidden" id="searchClear" title="Clear search">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+
+    <div class="topbar-spacer"></div>
+
+    <div class="account-switcher">
+      <button class="account-switcher-btn" id="accountSwitcherBtn" title="Switch account">
+        <i class="fas fa-envelope" style="color: var(--accent)"></i>
+        <span class="label" id="accountSwitcherLabel">No account</span>
+        <i class="fas fa-chevron-down" style="font-size: 10px; color: var(--text-3)"></i>
+      </button>
+      <div class="account-menu hidden" id="accountMenu"></div>
+    </div>
+
+    <button class="icon-btn" id="refreshBtn" title="Refresh" disabled>
+      <i class="fas fa-sync-alt"></i>
+    </button>
+
+    <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+      <i class="theme-icon fas fa-moon"></i>
+    </button>
+
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('admin_dashboard') }}" class="icon-btn" title="Admin">
+      <i class="fas fa-crown"></i>
+    </a>
+    {% endif %}
+
+    <a href="{{ url_for('logout') }}" class="icon-btn" title="Logout">
+      <i class="fas fa-sign-out-alt"></i>
+    </a>
+  </header>
+
+  <!-- ================= SIDEBAR ================= -->
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Folders</div>
+      <div id="foldersList">
+        <div class="list-empty" style="padding: 16px 8px; text-align: left; font-size: 12px;">
+          Select an account to load folders
+        </div>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <button class="btn btn-block btn-primary" id="addAccountBtn">
+        <i class="fas fa-plus"></i> Add email account
+      </button>
+    </div>
+
+    <div class="sidebar-footer">
+      <a href="{{ url_for('spam_monitor_page') }}" class="sidebar-link">
+        <i class="fas fa-bell" style="width: 16px; text-align: center"></i>
+        <span>Spam monitor</span>
+      </a>
+      <div class="sidebar-link" style="cursor: default; color: var(--text-3); font-size: 12px;">
+        <i class="fas fa-user" style="width: 16px; text-align: center"></i>
+        <span>{{ current_user.username }}{% if current_user.is_admin %} · Admin{% endif %}</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ================= LIST PANE ================= -->
+  <section class="list-pane">
+    <div class="list-header">
+      <div style="min-width: 0">
+        <h2 id="listTitle">Inbox</h2>
+        <div class="sub" id="listSub">Select an account</div>
+      </div>
+      <div style="display: flex; gap: 4px; flex-shrink: 0">
+        <button class="icon-btn" id="selectAllBtn" title="Select all">
+          <i class="fas fa-check-double"></i>
+        </button>
+      </div>
+    </div>
+    <div class="list-body" id="emailList">
+      <div class="list-empty">
+        <i class="fas fa-envelope-open-text" style="font-size: 32px; opacity: 0.4; display: block; margin-bottom: 10px"></i>
+        Choose an account from the top bar to get started.
+      </div>
+    </div>
+    <div class="list-load-more hidden" id="loadMoreWrap">
+      <button class="btn btn-sm" id="loadMoreBtn">Load more</button>
+    </div>
+  </section>
+
+  <!-- ================= READER PANE ================= -->
+  <section class="reader-pane" id="readerPane">
+    <div class="reader-empty" id="readerEmpty">
+      <div>
+        <i class="fas fa-envelope-open-text icon"></i>
+        <h3>No message selected</h3>
+        <p>Pick an email from the list to read it here.</p>
+      </div>
+    </div>
+    <div class="reader-content hidden" id="readerContent">
+      <div class="reader-toolbar">
+        <button class="icon-btn" id="readerBackBtn" title="Back" style="display: none">
+          <i class="fas fa-arrow-left"></i>
+        </button>
+        <button class="icon-btn" id="readerDeleteBtn" title="Delete">
+          <i class="fas fa-trash"></i>
+        </button>
+        <button class="icon-btn" id="readerHeadersBtn" title="View raw headers">
+          <i class="fas fa-code"></i>
+        </button>
+        <div class="spacer"></div>
+        <span class="badge badge-neutral" id="readerFolderBadge">INBOX</span>
+      </div>
+      <div class="reader-header">
+        <h1 class="reader-subject" id="readerSubject"></h1>
+        <div class="reader-meta">
+          <div class="avatar" id="readerAvatar"></div>
+          <div style="min-width: 0; flex: 1">
+            <div class="from" id="readerFrom"></div>
+            <div class="to" id="readerTo"></div>
+            <div class="date" id="readerDate"></div>
+          </div>
+        </div>
+      </div>
+      <div class="reader-body" id="readerBody"></div>
+    </div>
+  </section>
+</div>
+
+<!-- ================= SELECTION PILL ================= -->
+<div class="selection-pill" id="selectionPill">
+  <span class="count" id="selectionCount">0 selected</span>
+  <button class="pill-btn" id="pillSelectAll"><i class="fas fa-check-double"></i> All</button>
+  <button class="pill-btn" id="pillClear"><i class="fas fa-times"></i> Clear</button>
+  <button class="pill-btn" id="pillArchive"><i class="fas fa-archive"></i> Archive</button>
+  <button class="pill-btn danger" id="pillDelete"><i class="fas fa-trash"></i> Delete</button>
+</div>
+
+<!-- ================= ADD ACCOUNT MODAL ================= -->
+<div class="modal-backdrop hidden" id="addAccountModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add email account</h3>
+      <button class="icon-btn" onclick="hideAddAccountModal()" title="Close">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <form id="addAccountForm">
+      <div class="modal-body">
+        <div class="field">
+          <label>Email address</label>
+          <input type="email" name="email_address" class="input" placeholder="you@example.com" required />
+        </div>
+        <div class="field">
+          <label>Password / app password</label>
+          <input type="password" name="password" class="input" placeholder="••••••••" required />
+        </div>
+        <div class="field">
+          <label>IMAP server</label>
+          <input type="text" name="imap_server" class="input" value="imap.gmail.com" />
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+          <div class="field">
+            <label>Port</label>
+            <input type="number" name="imap_port" class="input" value="993" />
+          </div>
+          <div class="field" style="display: flex; align-items: end">
+            <label class="checkbox-row" style="margin: 0 0 10px">
+              <input type="checkbox" name="use_ssl" checked /> Use SSL
+            </label>
+          </div>
+        </div>
+
+        <div id="verifyStatus" class="hidden" style="margin-top: 6px">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px">
+            <i class="fas fa-spinner fa-spin" id="verifyIcon" style="color: var(--accent)"></i>
+            <span id="verifyText">Verifying…</span>
+          </div>
+        </div>
+
+        <div style="margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--warning-soft); color: var(--warning); font-size: 12px">
+          <strong>Gmail:</strong> use an App Password (2FA) or enable less-secure access.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="hideAddAccountModal()">Cancel</button>
+        <button type="button" class="btn" id="verifyBtn">Verify</button>
+        <button type="submit" class="btn btn-primary" id="submitAccountBtn" disabled>Add account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ================= RAW HEADERS MODAL ================= -->
+<div class="modal-backdrop hidden" id="headersModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Raw email</h3>
+      <button class="icon-btn" onclick="hideHeadersModal()" title="Close">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <div class="modal-body">
+      <pre id="headersPre" class="mono" style="max-height: 60vh; overflow: auto; background: var(--surface-2); padding: 12px; border-radius: 10px; font-size: 11.5px; white-space: pre-wrap; word-break: break-word"></pre>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-primary" onclick="hideHeadersModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<!-- Accounts data as JSON (avoids Jinja/JS quoting issues) -->
+<script id="accounts-data" type="application/json">
+[
+{% for account in email_accounts %}
+  {"id": {{ account.id }}, "email": {{ account.email_address|tojson }}, "shared": {{ "true" if account.user_id != current_user.id else "false" }}}{% if not loop.last %},{% endif %}
+{% endfor %}
+]
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+
+  // ====================== STATE ======================
+  var ACCOUNTS = [];
+  try {
+    ACCOUNTS = JSON.parse(document.getElementById("accounts-data").textContent) || [];
+  } catch (e) {
+    console.error("Failed to parse accounts data", e);
+    ACCOUNTS = [];
+  }
+
+  var state = {
+    accountId: null,
+    accountEmail: null,
+    folder: "INBOX",
+    page: 1,
+    perPage: 20,
+    totalPages: 0,
+    totalEmails: 0,
+    search: "",
+    emails: [],
+    selected: new Set(),
+    activeEmailId: null,
+    loading: false,
+    folders: []
+  };
+
+  // ====================== DOM refs ======================
+  function $(id) { return document.getElementById(id); }
+  var shell = $("appShell");
+  var listEl = $("emailList");
+  var listTitle = $("listTitle");
+  var listSub = $("listSub");
+  var loadMoreWrap = $("loadMoreWrap");
+  var foldersListEl = $("foldersList");
+  var searchInput = $("searchInput");
+  var searchClear = $("searchClear");
+  var refreshBtn = $("refreshBtn");
+  var accountSwitcherBtn = $("accountSwitcherBtn");
+  var accountMenu = $("accountMenu");
+  var accountSwitcherLabel = $("accountSwitcherLabel");
+  var selectionPill = $("selectionPill");
+  var selectionCount = $("selectionCount");
+  var readerEmpty = $("readerEmpty");
+  var readerContent = $("readerContent");
+  var readerBackBtn = $("readerBackBtn");
+
+  // ====================== UTIL ======================
+  function fmtDate(raw) {
+    if (!raw || raw === "Unknown Date") return "";
+    var d = new Date(raw);
+    if (isNaN(d.getTime())) return String(raw).slice(0, 16);
+    var now = new Date();
+    if (d.toDateString() === now.toDateString()) {
+      return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    }
+    var sameYear = d.getFullYear() === now.getFullYear();
+    return d.toLocaleDateString([], { month: "short", day: "numeric", year: sameYear ? undefined : "numeric" });
+  }
+
+  function initialsOf(str) {
+    var m = String(str || "").match(/[A-Za-z0-9]/g);
+    if (!m) return "?";
+    return (m[0] + (m[1] || "")).toUpperCase();
+  }
+
+  var AVATAR_COLORS = ["#6366f1", "#8b5cf6", "#ec4899", "#ef4444", "#f97316", "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#3b82f6"];
+  function avatarColor(str) {
+    var s = String(str || ""), h = 0;
+    for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+    return AVATAR_COLORS[h % AVATAR_COLORS.length];
+  }
+
+  function senderDisplay(from) {
+    if (!from) return "Unknown";
+    var m = String(from).match(/^\s*"?([^"<]+?)"?\s*<([^>]+)>/);
+    if (m) return m[1].trim() || m[2].trim();
+    return String(from).trim();
+  }
+
+  function esc(v) {
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+  }
+
+  // ====================== ACCOUNT SWITCHER ======================
+  function renderAccountMenu() {
+    if (!ACCOUNTS.length) {
+      accountMenu.innerHTML = '<div style="padding: 10px; font-size: 12.5px; color: var(--text-3)">No accounts yet.</div>';
+      return;
+    }
+    var html = "";
+    ACCOUNTS.forEach(function (a) {
+      var current = a.id === state.accountId;
+      html +=
+        '<button class="account-menu-item' + (current ? " current" : "") + '" data-account-id="' + a.id + '" data-account-email="' + esc(a.email) + '">' +
+          '<i class="fas fa-envelope" style="width: 14px; text-align: center; flex-shrink: 0"></i>' +
+          '<span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">' +
+            esc(a.email) +
+            (a.shared ? '<span class="meta">Shared with you</span>' : "") +
+          "</span>" +
+        "</button>";
+    });
+    accountMenu.innerHTML = html;
+  }
+
+  accountSwitcherBtn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    accountMenu.classList.toggle("hidden");
+  });
+  document.addEventListener("click", function (e) {
+    if (!accountMenu.contains(e.target) && e.target !== accountSwitcherBtn) {
+      accountMenu.classList.add("hidden");
+    }
+  });
+  accountMenu.addEventListener("click", function (e) {
+    var item = e.target.closest(".account-menu-item");
+    if (!item) return;
+    accountMenu.classList.add("hidden");
+    selectAccount(parseInt(item.getAttribute("data-account-id"), 10), item.getAttribute("data-account-email"));
+  });
+
+  function selectAccount(id, email) {
+    state.accountId = id;
+    state.accountEmail = email;
+    state.folder = "INBOX";
+    state.page = 1;
+    state.search = "";
+    state.selected.clear();
+    state.activeEmailId = null;
+    state.emails = [];
+    searchInput.value = "";
+    searchClear.classList.add("hidden");
+    accountSwitcherLabel.textContent = email;
+    refreshBtn.disabled = false;
+    renderReaderEmpty();
+    loadFolders();
+    loadEmails(true);
+  }
+
+  // ====================== FOLDERS ======================
+  function loadFolders() {
+    if (!state.accountId) return;
+    fetch("/api/folders?account_id=" + state.accountId)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.error) {
+          foldersListEl.innerHTML = '<div style="padding: 12px 8px; font-size: 12px; color: var(--danger)">' + esc(data.error) + "</div>";
+          return;
+        }
+        state.folders = data.folders || [];
+        renderFolders();
+      })
+      .catch(function () {
+        foldersListEl.innerHTML = '<div style="padding: 12px 8px; font-size: 12px; color: var(--danger)">Failed to load folders</div>';
+      });
+  }
+
+  function folderIcon(name) {
+    var n = String(name || "").toLowerCase();
+    if (n.indexOf("inbox") !== -1) return "fa-inbox";
+    if (n.indexOf("sent") !== -1) return "fa-paper-plane";
+    if (n.indexOf("draft") !== -1) return "fa-file-alt";
+    if (n.indexOf("trash") !== -1 || n.indexOf("deleted") !== -1) return "fa-trash";
+    if (n.indexOf("junk") !== -1 || n.indexOf("spam") !== -1) return "fa-ban";
+    if (n.indexOf("archive") !== -1) return "fa-box-archive";
+    if (n.indexOf("star") !== -1) return "fa-star";
+    return "fa-folder";
+  }
+
+  function renderFolders() {
+    if (!state.folders.length) {
+      foldersListEl.innerHTML = '<div style="padding: 12px 8px; font-size: 12px">No folders found</div>';
+      return;
+    }
+    var sorted = state.folders.slice().sort(function (a, b) {
+      var ai = a.toLowerCase() === "inbox" ? -1 : 0;
+      var bi = b.toLowerCase() === "inbox" ? -1 : 0;
+      return ai - bi || a.localeCompare(b);
+    });
+    var html = "";
+    sorted.forEach(function (name) {
+      var active = name === state.folder;
+      html +=
+        '<button class="folder-item' + (active ? " active" : "") + '" data-folder="' + esc(name) + '">' +
+          '<i class="fas ' + folderIcon(name) + ' folder-icon"></i>' +
+          '<span class="folder-name">' + esc(name) + "</span>" +
+        "</button>";
+    });
+    foldersListEl.innerHTML = html;
+  }
+
+  foldersListEl.addEventListener("click", function (e) {
+    var btn = e.target.closest(".folder-item");
+    if (!btn) return;
+    state.folder = btn.getAttribute("data-folder");
+    state.page = 1;
+    state.selected.clear();
+    state.activeEmailId = null;
+    renderFolders();
+    loadEmails(true);
+  });
+
+  // ====================== EMAIL LIST ======================
+  function renderSkeleton() {
+    var html = "";
+    for (var i = 0; i < 8; i++) {
+      html +=
+        '<div class="skeleton-row">' +
+          '<div class="skeleton sk-avatar"></div>' +
+          "<div><div class=\"skeleton sk-line\"></div><div class=\"skeleton sk-line short\"></div></div>" +
+          '<div class="skeleton sk-line"></div>' +
+        "</div>";
+    }
+    listEl.innerHTML = html;
+  }
+
+  function loadEmails(reset) {
+    if (!state.accountId || state.loading) return;
+    if (reset) {
+      state.page = 1;
+      state.emails = [];
+      state.selected.clear();
+      renderSkeleton();
+      updateSelectionUI();
+    }
+    state.loading = true;
+    loadMoreWrap.classList.add("hidden");
+
+    var params = new URLSearchParams({
+      account_id: state.accountId,
+      page: state.page,
+      per_page: state.perPage,
+      folder: state.folder
+    });
+    if (state.search) params.set("search", state.search);
+
+    fetch("/api/emails?" + params.toString())
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        state.loading = false;
+        if (data.error) {
+          listEl.innerHTML = '<div class="list-empty" style="color: var(--danger)">' + esc(data.error) + "</div>";
+          return;
+        }
+        var pageEmails = data.emails || [];
+        state.emails = reset ? pageEmails : state.emails.concat(pageEmails);
+        state.totalPages = data.pagination ? data.pagination.total_pages : 0;
+        state.totalEmails = data.pagination ? data.pagination.total_emails : state.emails.length;
+        listTitle.textContent = state.folder;
+        listSub.textContent = state.accountEmail + " · " + state.totalEmails + " message" + (state.totalEmails === 1 ? "" : "s");
+        renderEmailList();
+        updateLoadMore();
+      })
+      .catch(function () {
+        state.loading = false;
+        listEl.innerHTML = '<div class="list-empty" style="color: var(--danger)">Network error loading emails</div>';
+      });
+  }
+
+  function renderEmailList() {
+    if (!state.emails.length) {
+      listEl.innerHTML =
+        '<div class="list-empty">' +
+          '<i class="fas fa-inbox" style="font-size: 30px; opacity: 0.4; display: block; margin-bottom: 10px"></i>' +
+          "No emails found in this folder" +
+        "</div>";
+      return;
+    }
+    var html = "";
+    state.emails.forEach(function (em) {
+      var selected = state.selected.has(em.id);
+      var active = state.activeEmailId === em.id;
+      var from = senderDisplay(em.from);
+      var color = avatarColor(from);
+      html +=
+        '<div class="email-row' + (selected ? " selected" : "") + (active ? " active" : "") + '" data-email-id="' + esc(em.id) + '">' +
+          '<input type="checkbox" class="check"' + (selected ? " checked" : "") + " />" +
+          '<div class="avatar" style="background:' + color + '">' + esc(initialsOf(from)) + "</div>" +
+          '<div class="content">' +
+            '<div style="display:flex; justify-content:space-between; gap:8px">' +
+              '<span class="sender">' + esc(from) + "</span>" +
+              '<span class="date">' + esc(fmtDate(em.date)) + "</span>" +
+            "</div>" +
+            '<div class="subject-line"><span class="subject">' + esc(em.subject || "(No Subject)") + "</span></div>" +
+            '<div class="snippet">' + esc(em.body_preview || "") + "</div>" +
+          "</div>" +
+        "</div>";
+    });
+    listEl.innerHTML = html;
+  }
+
+  listEl.addEventListener("click", function (e) {
+    var row = e.target.closest(".email-row");
+    if (!row) return;
+    var id = row.getAttribute("data-email-id");
+    if (e.target.classList.contains("check")) {
+      if (e.target.checked) state.selected.add(id); else state.selected.delete(id);
+      row.classList.toggle("selected", e.target.checked);
+      updateSelectionUI();
+      return;
+    }
+    openEmail(id);
+  });
+
+  function updateLoadMore() {
+    if (state.page < state.totalPages) loadMoreWrap.classList.remove("hidden");
+    else loadMoreWrap.classList.add("hidden");
+  }
+
+  $("loadMoreBtn").addEventListener("click", function () {
+    if (state.loading) return;
+    state.page += 1;
+    loadEmails(false);
+  });
+
+  // ====================== SELECTION ======================
+  function updateSelectionUI() {
+    var n = state.selected.size;
+    selectionCount.textContent = n + " selected";
+    selectionPill.classList.toggle("visible", n > 0);
+  }
+
+  $("pillClear").addEventListener("click", function () {
+    state.selected.clear();
+    renderEmailList();
+    updateSelectionUI();
+  });
+
+  $("pillSelectAll").addEventListener("click", function () {
+    state.emails.forEach(function (em) { state.selected.add(em.id); });
+    renderEmailList();
+    updateSelectionUI();
+  });
+
+  $("selectAllBtn").addEventListener("click", function () {
+    if (state.selected.size === state.emails.length) state.selected.clear();
+    else state.emails.forEach(function (em) { state.selected.add(em.id); });
+    renderEmailList();
+    updateSelectionUI();
+  });
+
+  $("pillDelete").addEventListener("click", deleteSelected);
+  $("pillArchive").addEventListener("click", function () {
+    showNotification("Archive isn't available yet", "info");
+  });
+
+  function deleteSelected() {
+    var ids = Array.from(state.selected);
+    if (!ids.length) return;
+    if (!confirm("Delete " + ids.length + " email" + (ids.length === 1 ? "" : "s") + "?")) return;
+    var remaining = ids.slice(), failures = 0;
+    function next() {
+      if (!remaining.length) {
+        state.selected.clear();
+        updateSelectionUI();
+        if (failures) showNotification(failures + " failed to delete", "error");
+        else showNotification("Deleted", "success");
+        loadEmails(true);
+        return;
+      }
+      var id = remaining.shift();
+      fetch("/api/delete_email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email_id: id, folder: state.folder, account_id: state.accountId })
+      })
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (!d.success) failures++; })
+        .catch(function () { failures++; })
+        .then(next);
+    }
+    next();
+  }
+
+  // ====================== READER ======================
+  function renderReaderEmpty() {
+    readerEmpty.classList.remove("hidden");
+    readerContent.classList.add("hidden");
+    shell.classList.remove("reader-open");
+    readerBackBtn.style.display = "none";
+  }
+
+  function openEmail(id) {
+    state.activeEmailId = id;
+    document.querySelectorAll(".email-row").forEach(function (r) {
+      r.classList.toggle("active", r.getAttribute("data-email-id") === id);
+    });
+    readerEmpty.classList.add("hidden");
+    readerContent.classList.remove("hidden");
+    $("readerSubject").textContent = "Loading…";
+    $("readerFrom").textContent = "";
+    $("readerTo").textContent = "";
+    $("readerDate").textContent = "";
+    $("readerBody").innerHTML = '<div class="reader-loading"><div class="spinner" style="margin:0 auto 12px"></div>Loading message…</div>';
+    shell.classList.add("reader-open");
+    readerBackBtn.style.display = "";
+
+    fetch("/api/email_headers?email_id=" + encodeURIComponent(id) +
+          "&account_id=" + state.accountId +
+          "&folder=" + encodeURIComponent(state.folder))
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (data.error) throw new Error(data.error);
+        renderRawEmail(data.headers || "");
+      })
+      .catch(function (err) {
+        $("readerBody").innerHTML = '<div style="color: var(--danger)">Failed to load message: ' + esc(err.message || String(err)) + "</div>";
+      });
+  }
+
+  function parseRawEmail(raw) {
+    var idx = raw.indexOf("\r\n\r\n");
+    var separatorLength = 4;
+    if (idx === -1) {
+      idx = raw.indexOf("\n\n");
+      separatorLength = 2;
+    }
+    var headerBlock = idx === -1 ? raw : raw.slice(0, idx);
+    var bodyBlock = idx === -1 ? "" : raw.slice(idx + separatorLength);
+    var headers = {}, current = null;
+    headerBlock.split(/\r?\n/).forEach(function (line) {
+      if (/^\s/.test(line) && current) headers[current] += " " + line.trim();
+      else {
+        var i = line.indexOf(":");
+        if (i > 0) {
+          current = line.slice(0, i).trim().toLowerCase();
+          headers[current] = line.slice(i + 1).trim();
+        }
+      }
+    });
+    return { headers: headers, body: bodyBlock };
+  }
+
+  function decodeQP(str) {
+    return str.replace(/=\r?\n/g, "").replace(/=([0-9A-Fa-f]{2})/g, function (_, hex) {
+      return String.fromCharCode(parseInt(hex, 16));
+    });
+  }
+
+  function decodeHeaderValue(v) {
+    if (!v) return "";
+    return String(v).replace(/=\?([^?]+)\?([BQ])\?([^?]+)\?=/gi, function (_, charset, enc, text) {
+      try {
+        if (enc.toUpperCase() === "B") {
+          return decodeURIComponent(escape(atob(text)));
+        }
+        return text.replace(/_/g, " ").replace(/=([0-9A-Fa-f]{2})/g, function (__, h) {
+          return String.fromCharCode(parseInt(h, 16));
+        });
+      } catch (e) { return text; }
+    });
+  }
+
+  function renderRawEmail(raw) {
+    if (!raw) {
+      $("readerBody").innerHTML = '<div style="color: var(--danger)">Empty message</div>';
+      return;
+    }
+    var parsed = parseRawEmail(raw);
+    var h = parsed.headers;
+    $("readerSubject").textContent = decodeHeaderValue(h["subject"] || "(No Subject)");
+    $("readerFrom").textContent = decodeHeaderValue(h["from"] || "Unknown sender");
+    $("readerTo").textContent = h["to"] ? "to " + decodeHeaderValue(h["to"]) : "";
+    $("readerDate").textContent = h["date"] || "";
+    var fromName = senderDisplay(decodeHeaderValue(h["from"] || ""));
+    var av = $("readerAvatar");
+    av.textContent = initialsOf(fromName);
+    av.style.background = avatarColor(fromName);
+    $("readerFolderBadge").textContent = state.folder;
+
+    var body = parsed.body;
+    var ct = (h["content-type"] || "").toLowerCase();
+    var htmlPart = null, textPart = null;
+
+    if (ct.indexOf("multipart/") !== -1) {
+      var bm = (h["content-type"] || "").match(/boundary="?([^";]+)"?/i);
+      if (bm) {
+        var boundary = "--" + bm[1];
+        body.split(boundary).forEach(function (p) {
+          var ps = p.indexOf("\r\n\r\n");
+          if (ps === -1) ps = p.indexOf("\n\n");
+          if (ps === -1) return;
+          var pHdr = p.slice(0, ps), pBody = p.slice(ps + 4);
+          var pCt = ((pHdr.match(/content-type:\s*([^\r\n;]+)/i) || [])[1] || "").trim().toLowerCase();
+          var pCte = ((pHdr.match(/content-transfer-encoding:\s*([^\r\n]+)/i) || [])[1] || "").trim().toLowerCase();
+          var decoded = pBody;
+          if (pCte.indexOf("base64") !== -1) { try { decoded = atob(pBody.replace(/\s/g, "")); } catch (e) {} }
+          else if (pCte.indexOf("quoted-printable") !== -1) decoded = decodeQP(pBody);
+          if (pCt === "text/html" && htmlPart === null) htmlPart = decoded;
+          if (pCt === "text/plain" && textPart === null) textPart = decoded;
+        });
+      }
+    } else {
+      var decoded = body;
+      var cte = (h["content-transfer-encoding"] || "").toLowerCase();
+      if (cte.indexOf("base64") !== -1) { try { decoded = atob(body.replace(/\s/g, "")); } catch (e) {} }
+      else if (cte.indexOf("quoted-printable") !== -1) decoded = decodeQP(body);
+      if (ct.indexOf("text/html") !== -1) htmlPart = decoded; else textPart = decoded;
+    }
+
+    var bodyEl = $("readerBody");
+    if (htmlPart) {
+      var iframe = document.createElement("iframe");
+      iframe.style.width = "100%";
+      iframe.style.maxWidth = "100%";
+      iframe.style.border = "0";
+      iframe.style.minHeight = "400px";
+      iframe.style.display = "block";
+      iframe.setAttribute("sandbox", "allow-same-origin allow-popups allow-popups-to-escape-sandbox");
+      iframe.srcdoc =
+        '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><base target="_blank">' +
+        "<style>html,body{width:100%!important;max-width:100%!important;overflow-x:hidden!important;-webkit-text-size-adjust:100%}body{font-family:Inter,system-ui,sans-serif;font-size:14px;line-height:1.6;color:#1f2328;background:transparent;margin:0!important;padding:0!important;word-break:break-word}*{box-sizing:border-box!important}table,table[width]{width:100%!important;max-width:100%!important}td,th{max-width:100%!important;word-break:break-word;overflow-wrap:anywhere}img,video,canvas,svg{max-width:100%!important;width:auto!important;height:auto!important}pre,code{max-width:100%!important;overflow-x:auto!important}a{color:#4f46e5}</style>" +
+        "</head><body>" + htmlPart + "</body></html>";
+      bodyEl.innerHTML = "";
+      bodyEl.appendChild(iframe);
+      function resizeEmailIframe() {
+        try {
+          var doc = iframe.contentDocument;
+          if (doc && doc.documentElement) {
+            var height = Math.max(doc.body ? doc.body.scrollHeight : 0, doc.documentElement.scrollHeight);
+            iframe.style.height = Math.max(200, height + 16) + "px";
+          }
+        } catch (e) {}
+      }
+      iframe.addEventListener("load", function () {
+        resizeEmailIframe();
+        setTimeout(resizeEmailIframe, 250);
+        setTimeout(resizeEmailIframe, 1000);
+      });
+    } else if (textPart) {
+      bodyEl.innerHTML = '<div style="white-space: pre-wrap; word-break: break-word">' + esc(textPart) + "</div>";
+    } else {
+      bodyEl.innerHTML = '<div style="color: var(--text-3)">(No displayable body)</div>';
+    }
+  }
+
+  readerBackBtn.addEventListener("click", function () { shell.classList.remove("reader-open"); });
+
+  $("readerDeleteBtn").addEventListener("click", function () {
+    if (!state.activeEmailId) return;
+    if (!confirm("Delete this email?")) return;
+    fetch("/api/delete_email", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email_id: state.activeEmailId, folder: state.folder, account_id: state.accountId })
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) {
+          showNotification("Deleted", "success");
+          state.activeEmailId = null;
+          renderReaderEmpty();
+          loadEmails(true);
+        } else showNotification(d.error || "Delete failed", "error");
+      })
+      .catch(function () { showNotification("Network error", "error"); });
+  });
+
+  $("readerHeadersBtn").addEventListener("click", function () {
+    if (!state.activeEmailId) return;
+    fetch("/api/email_headers?email_id=" + encodeURIComponent(state.activeEmailId) +
+          "&account_id=" + state.accountId + "&folder=" + encodeURIComponent(state.folder))
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.error) { showNotification(d.error, "error"); return; }
+        $("headersPre").textContent = d.headers || "";
+        $("headersModal").classList.remove("hidden");
+      })
+      .catch(function () { showNotification("Failed to load headers", "error"); });
+  });
+
+  function hideHeadersModal() { $("headersModal").classList.add("hidden"); }
+  window.hideHeadersModal = hideHeadersModal;
+
+  // ====================== SEARCH ======================
+  var searchTimer = null;
+  searchInput.addEventListener("input", function () {
+    var v = searchInput.value.trim();
+    searchClear.classList.toggle("hidden", !v);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      state.search = v;
+      if (state.accountId) loadEmails(true);
+    }, 350);
+  });
+  searchClear.addEventListener("click", function () {
+    searchInput.value = "";
+    searchClear.classList.add("hidden");
+    state.search = "";
+    if (state.accountId) loadEmails(true);
+  });
+
+  // ====================== REFRESH ======================
+  refreshBtn.addEventListener("click", function () {
+    if (!state.accountId) return;
+    loadFolders();
+    loadEmails(true);
+  });
+
+  // ====================== SIDEBAR TOGGLE ======================
+  $("menuBtn").addEventListener("click", function () {
+    if (window.matchMedia("(max-width: 760px)").matches) shell.classList.toggle("sidebar-open");
+    else shell.classList.toggle("sidebar-collapsed");
+  });
+
+  // ====================== ADD ACCOUNT MODAL ======================
+  function showAddAccountModal() {
+    $("addAccountModal").classList.remove("hidden");
+    resetVerifyUI();
+  }
+  function hideAddAccountModal() {
+    $("addAccountModal").classList.add("hidden");
+  }
+  window.showAddAccountModal = showAddAccountModal;
+  window.hideAddAccountModal = hideAddAccountModal;
+  $("addAccountBtn").addEventListener("click", showAddAccountModal);
+
+  function resetVerifyUI() {
+    $("verifyStatus").classList.add("hidden");
+    $("verifyIcon").className = "fas fa-spinner fa-spin";
+    $("verifyText").textContent = "Verifying…";
+    $("submitAccountBtn").disabled = true;
+  }
+
+  $("verifyBtn").addEventListener("click", function () {
+    var form = $("addAccountForm");
+    var fd = new FormData(form);
+    var payload = {
+      email_address: (fd.get("email_address") || "").trim(),
+      password: fd.get("password") || "",
+      imap_server: (fd.get("imap_server") || "").trim(),
+      imap_port: parseInt(fd.get("imap_port") || "993", 10),
+      use_ssl: form.querySelector('[name="use_ssl"]').checked
+    };
+    if (!payload.email_address || !payload.password || !payload.imap_server) {
+      showNotification("Fill in email, password and server first", "error");
+      return;
+    }
+    $("verifyStatus").classList.remove("hidden");
+    $("verifyIcon").className = "fas fa-spinner fa-spin";
+    $("verifyText").textContent = "Verifying credentials…";
+    $("verifyBtn").disabled = true;
+    $("submitAccountBtn").disabled = true;
+
+    fetch("/api/verify_email_account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        $("verifyBtn").disabled = false;
+        if (d.success) {
+          $("verifyIcon").className = "fas fa-check-circle";
+          $("verifyIcon").style.color = "var(--success)";
+          $("verifyText").textContent = "Verified" + (d.folders_count ? " · " + d.folders_count + " folders" : "");
+          $("submitAccountBtn").disabled = false;
+        } else {
+          $("verifyIcon").className = "fas fa-times-circle";
+          $("verifyIcon").style.color = "var(--danger)";
+          $("verifyText").textContent = "Failed: " + (d.error || "unknown");
+          showNotification(d.error || "Verification failed", "error");
+        }
+      })
+      .catch(function () {
+        $("verifyBtn").disabled = false;
+        $("verifyIcon").className = "fas fa-times-circle";
+        $("verifyIcon").style.color = "var(--danger)";
+        $("verifyText").textContent = "Network error";
+      });
+  });
+
+  $("addAccountForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if ($("submitAccountBtn").disabled) {
+      showNotification("Verify the account first", "error");
+      return;
+    }
+    var form = e.currentTarget;
+    var fd = new FormData(form);
+    var payload = {
+      email_address: (fd.get("email_address") || "").trim(),
+      password: fd.get("password") || "",
+      imap_server: (fd.get("imap_server") || "").trim(),
+      imap_port: parseInt(fd.get("imap_port") || "993", 10),
+      use_ssl: form.querySelector('[name="use_ssl"]').checked
+    };
+    fetch("/api/email_accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) {
+          showNotification("Account added", "success");
+          hideAddAccountModal();
+          setTimeout(function () { location.reload(); }, 600);
+        } else showNotification(d.error || "Failed to add account", "error");
+      })
+      .catch(function () { showNotification("Network error", "error"); });
+  });
+
+  // ====================== BOOT ======================
+  renderAccountMenu();
+  if (ACCOUNTS.length) selectAccount(ACCOUNTS[0].id, ACCOUNTS[0].email);
+  else accountSwitcherLabel.textContent = "No account";
+})();
+</script>
+{% endblock %}

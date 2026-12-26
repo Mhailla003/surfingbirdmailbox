@@ -1,0 +1,701 @@
+{% extends "base.html" %}
+{% block title %}Admin — MailBox Pro{% endblock %}
+
+{% block content %}
+<div class="page-container">
+
+  <div class="page-header">
+    <h1><i class="fas fa-crown" style="color: var(--warning)"></i> Admin dashboard</h1>
+    <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap">
+      <a href="{{ url_for('dashboard') }}" class="btn"><i class="fas fa-arrow-left"></i> Dashboard</a>
+      <button class="icon-btn" onclick="toggleTheme()" title="Toggle theme">
+        <i class="theme-icon fas fa-moon"></i>
+      </button>
+      <span class="badge badge-accent"><i class="fas fa-user-shield" style="margin-right: 5px"></i>{{ current_user.username }}</span>
+      <a href="{{ url_for('logout') }}" class="icon-btn" title="Logout"><i class="fas fa-sign-out-alt"></i></a>
+    </div>
+  </div>
+
+  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(480px, 1fr)); gap: 20px">
+
+    <!-- ===== USERS ===== -->
+    <section class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-users" style="color: var(--accent)"></i> Users <span class="badge badge-neutral">{{ users|length }}</span></h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button class="btn btn-success btn-sm" onclick="showCreateUserModal()"><i class="fas fa-plus"></i> Add user</button>
+          <button class="btn btn-sm" id="toggleInactiveUsersBtn" onclick="toggleInactiveUsers()"><i class="fas fa-eye-slash"></i> Show inactive</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding: 0">
+        <div id="activeUsersList">
+          {% for user in users %}
+          <div class="list-item user-item" data-user-id="{{ user.id }}">
+            <div class="item-main">
+              <div class="item-title">
+                {{ user.username }}
+                <span class="badge badge-success" style="margin-left: 6px">Active</span>
+                {% if user.is_admin %}
+                <span class="badge badge-warning">Admin</span>
+                {% else %}
+                <span class="badge badge-accent">User</span>
+                {% endif %}
+              </div>
+              <div class="item-meta">{{ user.email }}</div>
+              <div class="item-meta">{{ user.email_accounts|length }} account(s) · joined {{ user.created_at.strftime('%Y-%m-%d') }}</div>
+            </div>
+            <div class="item-actions">
+              <button class="btn btn-sm edit-user-btn" data-user-id="{{ user.id }}" title="Edit"><i class="fas fa-edit"></i></button>
+              {% if user.id != current_user.id %}
+              <button class="btn btn-sm deactivate-user-btn" data-user-id="{{ user.id }}" data-user-name="{{ user.username }}" title="Deactivate"><i class="fas fa-pause"></i></button>
+              <button class="btn btn-sm remove-user-btn" data-user-id="{{ user.id }}" data-user-name="{{ user.username }}" title="Delete permanently" style="color: var(--danger)"><i class="fas fa-times"></i></button>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div id="inactiveUsersSection" class="hidden" style="border-top: 1px solid var(--border)">
+          <div style="padding: 12px 16px; font-size: 12px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: .05em">Inactive users</div>
+          <div id="inactiveUsersList"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== EMAIL ACCOUNTS ===== -->
+    <section class="card">
+      <div class="card-header">
+        <h2><i class="fas fa-envelope" style="color: var(--accent)"></i> Email accounts <span class="badge badge-neutral">{{ email_accounts|length }}</span></h2>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <button class="btn btn-success btn-sm" onclick="showCreateEmailAccountModal()"><i class="fas fa-plus"></i> Add account</button>
+          <button class="btn btn-sm" id="toggleInactiveBtn" onclick="toggleInactiveAccounts()"><i class="fas fa-eye-slash"></i> Show inactive</button>
+        </div>
+      </div>
+      <div class="card-body" style="padding: 0">
+        <div id="activeAccountsList">
+          {% for account in email_accounts %}
+          <div class="list-item email-account-item" data-account-id="{{ account.id }}">
+            <div class="item-main">
+              <div class="item-title">{{ account.email_address }}</div>
+              <div class="item-meta">{{ account.imap_server }}:{{ account.imap_port }} · {{ 'SSL' if account.use_ssl else 'No SSL' }} · owner: {{ account.user.username }}</div>
+              <div class="item-meta">created {{ account.created_at.strftime('%Y-%m-%d') }}</div>
+              <div style="margin-top: 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+                <span class="mono password-field" id="password-{{ account.id }}" style="background: var(--surface-2); padding: 4px 10px; border-radius: 6px; font-size: 12px; letter-spacing: 2px">••••••••••</span>
+                <button class="btn btn-sm reveal-password-btn" data-account-id="{{ account.id }}" data-email="{{ account.email_address }}"><i class="fas fa-eye"></i> Reveal</button>
+                <button class="btn btn-sm copy-password-btn" data-account-id="{{ account.id }}" data-email="{{ account.email_address }}"><i class="fas fa-copy"></i> Copy</button>
+              </div>
+            </div>
+            <div class="item-actions">
+              <button class="btn btn-sm share-email-account-btn" data-account-id="{{ account.id }}" data-account-email="{{ account.email_address }}" title="Share"><i class="fas fa-share-alt"></i></button>
+              <button class="btn btn-sm deactivate-email-account-btn" data-account-id="{{ account.id }}" data-account-email="{{ account.email_address }}" title="Deactivate"><i class="fas fa-pause"></i></button>
+              <button class="btn btn-sm remove-email-account-btn" data-account-id="{{ account.id }}" data-account-email="{{ account.email_address }}" title="Delete permanently" style="color: var(--danger)"><i class="fas fa-times"></i></button>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        <div id="inactiveAccountsSection" class="hidden" style="border-top: 1px solid var(--border)">
+          <div style="padding: 12px 16px; font-size: 12px; color: var(--text-3); font-weight: 600; text-transform: uppercase; letter-spacing: .05em">Inactive email accounts</div>
+          <div id="inactiveAccountsList"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- ====================== MODALS ====================== -->
+
+<!-- Create user -->
+<div class="modal-backdrop hidden" id="createUserModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Create user</h3>
+      <button class="icon-btn" onclick="hideCreateUserModal()" title="Close"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="createUserForm">
+      <div class="modal-body">
+        <div class="field"><label>Username</label><input name="username" class="input" required /></div>
+        <div class="field"><label>Email</label><input type="email" name="email" class="input" required /></div>
+        <div class="field"><label>Password</label><input type="password" name="password" class="input" required /></div>
+        <label class="checkbox-row"><input type="checkbox" name="is_admin" /> Admin user</label>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="hideCreateUserModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Create email account -->
+<div class="modal-backdrop hidden" id="createEmailAccountModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Add email account</h3>
+      <button class="icon-btn" onclick="hideCreateEmailAccountModal()" title="Close"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="createEmailAccountForm">
+      <div class="modal-body">
+        <div class="field">
+          <label>User</label>
+          <select name="user_id" class="select" id="adminUserSelect">
+            {% for user in users %}
+            <option value="{{ user.id }}">{{ user.username }} ({{ user.email }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field"><label>Email address</label><input type="email" name="email_address" id="adminEmailInput" class="input" required /></div>
+        <div class="field"><label>Password</label><input type="password" name="password" id="adminPasswordInput" class="input" required /></div>
+        <div class="field"><label>IMAP server</label><input name="imap_server" id="adminServerInput" class="input" value="imap.gmail.com" /></div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px">
+          <div class="field"><label>Port</label><input type="number" name="imap_port" id="adminPortInput" class="input" value="993" /></div>
+          <div class="field" style="display: flex; align-items: end">
+            <label class="checkbox-row" style="margin: 0 0 10px"><input type="checkbox" name="use_ssl" id="use_ssl_email" checked /> SSL</label>
+          </div>
+        </div>
+        <div id="adminVerificationStatus" class="hidden">
+          <div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 12.5px">
+            <i class="fas fa-spinner fa-spin" id="adminVerificationIcon" style="color: var(--accent)"></i>
+            <span id="adminVerificationText">Verifying…</span>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="hideCreateEmailAccountModal()">Cancel</button>
+        <button type="button" class="btn" id="adminVerifyButton" onclick="verifyAdminEmailAccount()">Verify</button>
+        <button type="submit" class="btn btn-primary" id="adminSubmitButton" disabled>Add account</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit user -->
+<div class="modal-backdrop hidden" id="editUserModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Edit user</h3>
+      <button class="icon-btn" onclick="hideEditUserModal()" title="Close"><i class="fas fa-times"></i></button>
+    </div>
+    <form id="editUserForm">
+      <div class="modal-body">
+        <input type="hidden" id="editUserId" name="id" />
+        <div class="field"><label>Username</label><input id="editUsername" name="username" class="input" required /></div>
+        <div class="field"><label>Email</label><input type="email" id="editEmail" name="email" class="input" required /></div>
+        <div class="field"><label>New password (leave blank to keep)</label><input type="password" name="password" class="input" /></div>
+        <div style="display: flex; gap: 16px; margin-top: 6px">
+          <label class="checkbox-row"><input type="checkbox" id="editIsAdmin" name="is_admin" /> Admin</label>
+          <label class="checkbox-row"><input type="checkbox" id="editIsActive" name="is_active" /> Active</label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="hideEditUserModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Update</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Share email account -->
+<div class="modal-backdrop hidden" id="shareEmailAccountModal">
+  <div class="modal modal-lg">
+    <div class="modal-header">
+      <h3>Share <span id="shareAccountEmail" style="color: var(--accent)"></span></h3>
+      <button class="icon-btn" onclick="hideShareEmailAccountModal()" title="Close"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Select users</label>
+        <div id="userSelectionList" style="max-height: 220px; overflow-y: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px"></div>
+      </div>
+      <div style="display: flex; gap: 16px; margin-bottom: 12px">
+        <label class="checkbox-row"><input type="checkbox" id="canReadPermission" checked /> Can read</label>
+        <label class="checkbox-row"><input type="checkbox" id="canDeletePermission" /> Can delete</label>
+      </div>
+      <div id="currentlySharedSection" class="hidden">
+        <label style="font-size: 12.5px; color: var(--text-2); font-weight: 500">Currently shared with</label>
+        <div id="currentlySharedList" style="margin-top: 6px; border: 1px solid var(--border); border-radius: 10px; padding: 6px"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button type="button" class="btn btn-ghost" onclick="hideShareEmailAccountModal()">Cancel</button>
+      <button type="button" class="btn" onclick="loadCurrentlySharedUsers()">View shared</button>
+      <button type="button" class="btn btn-primary" onclick="shareEmailAccount()">Share</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+
+  // ---------- Modal helpers ----------
+  function show(id) { $(id).classList.remove("hidden"); }
+  function hide(id) { $(id).classList.add("hidden"); }
+
+  window.showCreateUserModal = function () { show("createUserModal"); };
+  window.hideCreateUserModal = function () { hide("createUserModal"); };
+  window.hideEditUserModal = function () { hide("editUserModal"); };
+  window.hideCreateEmailAccountModal = function () { hide("createEmailAccountModal"); };
+  window.hideShareEmailAccountModal = function () { hide("shareEmailAccountModal"); };
+
+  window.showCreateEmailAccountModal = function () {
+    show("createEmailAccountModal");
+    $("adminVerificationStatus").classList.add("hidden");
+    $("adminSubmitButton").disabled = true;
+  };
+
+  // ---------- Create user ----------
+  $("createUserForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var data = Object.fromEntries(new FormData(this));
+    data.is_admin = !!this.querySelector('[name="is_admin"]').checked;
+    fetch("/admin/create_user", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { showNotification("User created", "success"); hide("createUserModal"); setTimeout(function () { location.reload(); }, 500); }
+      else showNotification(d.error || "Failed", "error");
+    }).catch(function () { showNotification("Network error", "error"); });
+  });
+
+  // ---------- Edit user ----------
+  function editUser(userId) {
+    // Prefill from the DOM row we already have
+    var row = document.querySelector('.user-item[data-user-id="' + userId + '"]');
+    if (row) {
+      var title = row.querySelector(".item-title");
+      var meta = row.querySelector(".item-meta");
+      $("editUserId").value = userId;
+      if (title) $("editUsername").value = title.childNodes[0].textContent.trim();
+      if (meta) $("editEmail").value = meta.textContent.trim();
+      $("editIsAdmin").checked = !!row.querySelector(".badge-warning");
+      $("editIsActive").checked = true;
+    }
+    show("editUserModal");
+  }
+  window.editUser = editUser;
+
+  $("editUserForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var userId = $("editUserId").value;
+    var data = Object.fromEntries(new FormData(this));
+    data.is_admin = !!this.querySelector('[name="is_admin"]').checked;
+    data.is_active = !!this.querySelector('[name="is_active"]').checked;
+    if (!data.password) delete data.password;
+    fetch("/admin/users/" + userId, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { showNotification("User updated", "success"); hide("editUserModal"); setTimeout(function () { location.reload(); }, 500); }
+      else showNotification(d.error || "Failed", "error");
+    }).catch(function () { showNotification("Network error", "error"); });
+  });
+
+  // ---------- Create email account ----------
+  window.verifyAdminEmailAccount = function () {
+    var payload = {
+      email_address: $("adminEmailInput").value.trim(),
+      password: $("adminPasswordInput").value,
+      imap_server: $("adminServerInput").value.trim(),
+      imap_port: parseInt($("adminPortInput").value, 10),
+      use_ssl: $("use_ssl_email").checked
+    };
+    if (!payload.email_address || !payload.password || !payload.imap_server) {
+      showNotification("Fill in all fields", "error"); return;
+    }
+    var st = $("adminVerificationStatus");
+    st.classList.remove("hidden");
+    $("adminVerificationIcon").className = "fas fa-spinner fa-spin";
+    $("adminVerificationIcon").style.color = "var(--accent)";
+    $("adminVerificationText").textContent = "Verifying…";
+    $("adminVerifyButton").disabled = true;
+    $("adminSubmitButton").disabled = true;
+
+    fetch("/api/verify_email_account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      $("adminVerifyButton").disabled = false;
+      if (d.success) {
+        $("adminVerificationIcon").className = "fas fa-check-circle";
+        $("adminVerificationIcon").style.color = "var(--success)";
+        $("adminVerificationText").textContent = "Verified" + (d.folders_count ? " · " + d.folders_count + " folders" : "");
+        $("adminSubmitButton").disabled = false;
+      } else {
+        $("adminVerificationIcon").className = "fas fa-times-circle";
+        $("adminVerificationIcon").style.color = "var(--danger)";
+        $("adminVerificationText").textContent = "Failed: " + (d.error || "unknown");
+        showNotification(d.error || "Verification failed", "error");
+      }
+    }).catch(function () {
+      $("adminVerifyButton").disabled = false;
+      $("adminVerificationIcon").className = "fas fa-times-circle";
+      $("adminVerificationIcon").style.color = "var(--danger)";
+      $("adminVerificationText").textContent = "Network error";
+    });
+  };
+
+  $("createEmailAccountForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if ($("adminSubmitButton").disabled) { showNotification("Verify first", "error"); return; }
+    var data = Object.fromEntries(new FormData(this));
+    data.use_ssl = this.querySelector('[name="use_ssl"]').checked;
+    data.user_id = parseInt(data.user_id, 10);
+    data.imap_port = parseInt(data.imap_port, 10);
+    fetch("/admin/email_accounts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { showNotification("Account created", "success"); hide("createEmailAccountModal"); setTimeout(function () { location.reload(); }, 500); }
+      else showNotification(d.error || "Failed", "error");
+    }).catch(function () { showNotification("Network error", "error"); });
+  });
+
+  // ---------- Share ----------
+  var currentSharingAccountId = null;
+
+  function showShareEmailAccountModal(accountId, accountEmail) {
+    currentSharingAccountId = accountId;
+    $("shareAccountEmail").textContent = accountEmail;
+    show("shareEmailAccountModal");
+    $("canReadPermission").checked = true;
+    $("canDeletePermission").checked = false;
+    $("currentlySharedSection").classList.add("hidden");
+    loadAvailableUsers();
+  }
+  window.showShareEmailAccountModal = showShareEmailAccountModal;
+
+  function loadAvailableUsers() {
+    var el = $("userSelectionList");
+    el.innerHTML = '<div style="padding: 10px; text-align: center; color: var(--text-3); font-size: 12.5px">Loading…</div>';
+    fetch("/admin/users/shareable")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.users || !d.users.length) {
+          el.innerHTML = '<div style="padding: 10px; text-align: center; color: var(--text-3); font-size: 12.5px">No users available</div>';
+          return;
+        }
+        var html = "";
+        d.users.forEach(function (u) {
+          html +=
+            '<label class="account-menu-item" style="cursor:pointer">' +
+              '<input type="checkbox" class="user-checkbox" value="' + u.id + '" style="width:16px;height:16px;accent-color:var(--accent)" />' +
+              '<span style="min-width:0;flex:1">' +
+                '<span style="font-weight:600">' + escapeHtml(u.username) + '</span>' +
+                '<span class="meta">' + escapeHtml(u.email) + ' · ' + u.email_accounts_count + ' account(s)</span>' +
+              '</span>' +
+            '</label>';
+        });
+        el.innerHTML = html;
+      })
+      .catch(function () {
+        el.innerHTML = '<div style="padding: 10px; text-align: center; color: var(--danger); font-size: 12.5px">Error loading users</div>';
+      });
+  }
+
+  window.loadCurrentlySharedUsers = function () {
+    var el = $("currentlySharedList");
+    var sec = $("currentlySharedSection");
+    fetch("/admin/email_accounts/" + currentSharingAccountId + "/shared_users")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        var html = "";
+        if (!d.shared_users || !d.shared_users.length) {
+          html = '<div style="padding: 10px; text-align: center; color: var(--text-3); font-size: 12.5px">Not shared with anyone</div>';
+        } else {
+          d.shared_users.forEach(function (u) {
+            html +=
+              '<div class="list-item" style="padding: 8px 10px; border-bottom: 1px solid var(--border)">' +
+                '<div class="item-main">' +
+                  '<div class="item-title" style="font-size: 13px">' + escapeHtml(u.username) + '</div>' +
+                  '<div class="item-meta">' +
+                    (u.can_read ? "Read" : "") + (u.can_delete ? " + Delete" : "") +
+                    " · shared by " + escapeHtml(u.shared_by) +
+                  '</div>' +
+                '</div>' +
+                '<button class="btn btn-sm" style="color: var(--danger)" onclick="unshareWithUser(' + u.id + ')" title="Remove">' +
+                  '<i class="fas fa-times"></i>' +
+                '</button>' +
+              '</div>';
+          });
+        }
+        el.innerHTML = html;
+        sec.classList.remove("hidden");
+      })
+      .catch(function () {
+        el.innerHTML = '<div style="padding: 10px; text-align: center; color: var(--danger); font-size: 12.5px">Error</div>';
+        sec.classList.remove("hidden");
+      });
+  };
+
+  window.shareEmailAccount = function () {
+    var selected = Array.from(document.querySelectorAll(".user-checkbox:checked")).map(function (c) { return parseInt(c.value, 10); });
+    if (!selected.length) { showNotification("Select at least one user", "error"); return; }
+    var payload = {
+      user_ids: selected,
+      permissions: {
+        can_read: $("canReadPermission").checked,
+        can_delete: $("canDeletePermission").checked
+      }
+    };
+    fetch("/admin/email_accounts/" + currentSharingAccountId + "/share", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { showNotification(d.message || "Shared", "success"); hide("shareEmailAccountModal"); }
+      else showNotification(d.error || "Failed", "error");
+    }).catch(function () { showNotification("Network error", "error"); });
+  };
+
+  window.unshareWithUser = function (userId) {
+    if (!confirm("Remove sharing with this user?")) return;
+    fetch("/admin/email_accounts/" + currentSharingAccountId + "/unshare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ user_ids: [userId] })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (d.success) { showNotification(d.message || "Removed", "success"); loadCurrentlySharedUsers(); }
+      else showNotification(d.error || "Failed", "error");
+    }).catch(function () { showNotification("Network error", "error"); });
+  };
+
+  // ---------- Users: deactivate / remove / reactivate ----------
+  window.deactivateUser = function (userId, name) {
+    if (!confirm("Deactivate user " + name + "?")) return;
+    fetch("/admin/users/" + userId, { method: "DELETE" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { showNotification("User deactivated", "success"); removeRow("user-item", userId); }
+        else showNotification(d.error || "Failed", "error");
+      });
+  };
+  window.removeUser = function (userId, name) {
+    if (!confirm("PERMANENTLY delete user " + name + " and all their accounts?")) return;
+    if (!confirm("Are you absolutely sure?")) return;
+    fetch("/admin/users/hard_delete/" + userId, { method: "DELETE" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { showNotification("User deleted", "success"); removeRow("user-item", userId); }
+        else showNotification(d.error || "Failed", "error");
+      });
+  };
+  window.reactivateUser = function (userId, name) {
+    if (!confirm("Reactivate " + name + "?")) return;
+    fetch("/admin/users/" + userId + "/reactivate", { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { showNotification("Reactivated", "success"); removeRow("user-item", userId); setTimeout(function () { location.reload(); }, 400); }
+        else showNotification(d.error || "Failed", "error");
+      });
+  };
+
+  // ---------- Email accounts: deactivate / remove / reactivate ----------
+  window.deactivateEmailAccount = function (id, email) {
+    if (!confirm("Deactivate " + email + "?")) return;
+    fetch("/admin/email_accounts/" + id, { method: "DELETE" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { showNotification("Deactivated", "success"); removeRow("email-account-item", id); }
+        else showNotification(d.error || "Failed", "error");
+      });
+  };
+  window.removeEmailAccount = function (id, email) {
+    if (!confirm("PERMANENTLY delete " + email + "?")) return;
+    if (!confirm("Are you absolutely sure?")) return;
+    fetch("/admin/email_accounts/hard_delete/" + id, { method: "DELETE" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { showNotification("Deleted", "success"); removeRow("email-account-item", id); }
+        else showNotification(d.error || "Failed", "error");
+      });
+  };
+  window.reactivateEmailAccount = function (id, email) {
+    if (!confirm("Reactivate " + email + "?")) return;
+    fetch("/admin/email_accounts/" + id + "/reactivate", { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) { showNotification("Reactivated", "success"); removeRow("email-account-item", id); setTimeout(function () { location.reload(); }, 400); }
+        else showNotification(d.error || "Failed", "error");
+      });
+  };
+
+  function removeRow(cls, id) {
+    var attr = cls === "user-item" ? "data-user-id" : "data-account-id";
+    var el = document.querySelector("." + cls + "[" + attr + '="' + id + '"]');
+    if (el) el.remove();
+  }
+
+  // ---------- Toggle inactive sections ----------
+  window.toggleInactiveUsers = function () {
+    var sec = $("inactiveUsersSection");
+    var btn = $("toggleInactiveUsersBtn");
+    if (sec.classList.contains("hidden")) {
+      loadInactiveUsers();
+      sec.classList.remove("hidden");
+      btn.innerHTML = '<i class="fas fa-eye"></i> Hide inactive';
+    } else {
+      sec.classList.add("hidden");
+      btn.innerHTML = '<i class="fas fa-eye-slash"></i> Show inactive';
+    }
+  };
+
+  function loadInactiveUsers() {
+    var el = $("inactiveUsersList");
+    el.innerHTML = '<div style="padding: 16px; text-align: center; color: var(--text-3); font-size: 12.5px">Loading…</div>';
+    fetch("/admin/users/inactive")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.users || !d.users.length) {
+          el.innerHTML = '<div style="padding: 16px; text-align: center; color: var(--text-3); font-size: 12.5px">No inactive users</div>';
+          return;
+        }
+        var html = "";
+        d.users.forEach(function (u) {
+          html +=
+            '<div class="list-item user-item" data-user-id="' + u.id + '">' +
+              '<div class="item-main">' +
+                '<div class="item-title">' + escapeHtml(u.username) +
+                  ' <span class="badge badge-danger">Inactive</span>' +
+                  (u.is_admin ? ' <span class="badge badge-warning">Admin</span>' : '') +
+                '</div>' +
+                '<div class="item-meta">' + escapeHtml(u.email) + '</div>' +
+              '</div>' +
+              '<div class="item-actions">' +
+                '<button class="btn btn-sm" onclick="reactivateUser(' + u.id + ', \'' + escapeHtml(u.username) + '\')" title="Reactivate"><i class="fas fa-play"></i></button>' +
+                '<button class="btn btn-sm" style="color: var(--danger)" onclick="removeUser(' + u.id + ', \'' + escapeHtml(u.username) + '\')" title="Delete"><i class="fas fa-times"></i></button>' +
+              '</div>' +
+            '</div>';
+        });
+        el.innerHTML = html;
+      })
+      .catch(function () {
+        el.innerHTML = '<div style="padding: 16px; text-align: center; color: var(--danger); font-size: 12.5px">Error</div>';
+      });
+  }
+
+  window.toggleInactiveAccounts = function () {
+    var sec = $("inactiveAccountsSection");
+    var btn = $("toggleInactiveBtn");
+    if (sec.classList.contains("hidden")) {
+      loadInactiveAccounts();
+      sec.classList.remove("hidden");
+      btn.innerHTML = '<i class="fas fa-eye"></i> Hide inactive';
+    } else {
+      sec.classList.add("hidden");
+      btn.innerHTML = '<i class="fas fa-eye-slash"></i> Show inactive';
+    }
+  };
+
+  function loadInactiveAccounts() {
+    var el = $("inactiveAccountsList");
+    el.innerHTML = '<div style="padding: 16px; text-align: center; color: var(--text-3); font-size: 12.5px">Loading…</div>';
+    fetch("/admin/email_accounts/inactive")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.accounts || !d.accounts.length) {
+          el.innerHTML = '<div style="padding: 16px; text-align: center; color: var(--text-3); font-size: 12.5px">No inactive accounts</div>';
+          return;
+        }
+        var html = "";
+        d.accounts.forEach(function (a) {
+          html +=
+            '<div class="list-item email-account-item" data-account-id="' + a.id + '">' +
+              '<div class="item-main">' +
+                '<div class="item-title">' + escapeHtml(a.email_address) + ' <span class="badge badge-danger">Inactive</span></div>' +
+                '<div class="item-meta">' + escapeHtml(a.imap_server) + ':' + a.imap_port + ' · owner: ' + escapeHtml(a.user.username) + '</div>' +
+              '</div>' +
+              '<div class="item-actions">' +
+                '<button class="btn btn-sm" onclick="reactivateEmailAccount(' + a.id + ', \'' + escapeHtml(a.email_address) + '\')" title="Reactivate"><i class="fas fa-play"></i></button>' +
+                '<button class="btn btn-sm" style="color: var(--danger)" onclick="removeEmailAccount(' + a.id + ', \'' + escapeHtml(a.email_address) + '\')" title="Delete"><i class="fas fa-times"></i></button>' +
+              '</div>' +
+            '</div>';
+        });
+        el.innerHTML = html;
+      })
+      .catch(function () {
+        el.innerHTML = '<div style="padding: 16px; text-align: center; color: var(--danger); font-size: 12.5px">Error</div>';
+      });
+  }
+
+  // ---------- Password reveal / copy ----------
+  var passwordCache = {};
+
+  window.revealPassword = function (accountId, email) {
+    if (!confirm("Reveal password for " + email + "?")) return;
+    var field = $("password-" + accountId);
+    var btn = document.querySelector('.reveal-password-btn[data-account-id="' + accountId + '"]');
+    field.textContent = "…";
+    btn.disabled = true;
+    fetch("/admin/email_accounts/" + accountId + "/password")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        if (d.success) {
+          passwordCache[accountId] = d.password;
+          field.textContent = d.password;
+          field.style.letterSpacing = "0";
+          btn.innerHTML = '<i class="fas fa-eye-slash"></i> Hide';
+          btn.onclick = function () { hidePassword(accountId, email); };
+          setTimeout(function () {
+            if (field.textContent === d.password) hidePassword(accountId, email);
+          }, 30000);
+        } else {
+          field.textContent = "Error";
+          field.style.color = "var(--danger)";
+        }
+      })
+      .catch(function () { btn.disabled = false; field.textContent = "Error"; });
+  };
+
+  window.hidePassword = function (accountId, email) {
+    var field = $("password-" + accountId);
+    var btn = document.querySelector('.reveal-password-btn[data-account-id="' + accountId + '"]');
+    field.textContent = "••••••••••";
+    field.style.letterSpacing = "2px";
+    field.style.color = "";
+    btn.innerHTML = '<i class="fas fa-eye"></i> Reveal';
+    btn.onclick = function () { revealPassword(accountId, email); };
+    delete passwordCache[accountId];
+  };
+
+  window.copyPassword = function (accountId, email) {
+    if (!confirm("Copy password for " + email + " to clipboard?")) return;
+    var cached = passwordCache[accountId];
+    if (cached) { copyToClipboard(cached, email); return; }
+    fetch("/admin/email_accounts/" + accountId + "/password")
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.success) copyToClipboard(d.password, email);
+        else showNotification(d.error || "Failed", "error");
+      })
+      .catch(function () { showNotification("Network error", "error"); });
+  };
+
+  function copyToClipboard(text, email) {
+    navigator.clipboard.writeText(text).then(function () {
+      showNotification("Password copied for " + email, "success");
+      setTimeout(function () { navigator.clipboard.writeText("").catch(function () {}); }, 60000);
+    }).catch(function () { showNotification("Copy failed", "error"); });
+  }
+
+  // ---------- Delegated click listener ----------
+  document.addEventListener("click", function (e) {
+    var t;
+    if ((t = e.target.closest(".edit-user-btn"))) { editUser(t.getAttribute("data-user-id")); return; }
+    if ((t = e.target.closest(".deactivate-user-btn"))) { deactivateUser(t.getAttribute("data-user-id"), t.getAttribute("data-user-name")); return; }
+    if ((t = e.target.closest(".remove-user-btn"))) { removeUser(t.getAttribute("data-user-id"), t.getAttribute("data-user-name")); return; }
+    if ((t = e.target.closest(".share-email-account-btn"))) { showShareEmailAccountModal(t.getAttribute("data-account-id"), t.getAttribute("data-account-email")); return; }
+    if ((t = e.target.closest(".deactivate-email-account-btn"))) { deactivateEmailAccount(t.getAttribute("data-account-id"), t.getAttribute("data-account-email")); return; }
+    if ((t = e.target.closest(".remove-email-account-btn"))) { removeEmailAccount(t.getAttribute("data-account-id"), t.getAttribute("data-account-email")); return; }
+    if ((t = e.target.closest(".reveal-password-btn"))) { revealPassword(t.getAttribute("data-account-id"), t.getAttribute("data-email")); return; }
+    if ((t = e.target.closest(".copy-password-btn"))) { copyPassword(t.getAttribute("data-account-id"), t.getAttribute("data-email")); return; }
+  });
+})();
+</script>
+{% endblock %}

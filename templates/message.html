@@ -1,0 +1,1115 @@
+{% extends "base.html" %} {% block content %}
+<div class="min-h-screen gradient-bg">
+  <!-- Responsive Header -->
+  <div class="glass-effect border-b border-slate-700">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-4">
+      <div
+        class="flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0"
+      >
+        <div
+          class="flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4 w-full sm:w-auto"
+        >
+          <a
+            href="{{ url_for('dashboard') }}"
+            class="text-cyan-400 hover:text-cyan-300 transition-colors duration-200 flex items-center space-x-2 text-sm sm:text-base"
+          >
+            <i class="fas fa-arrow-left"></i>
+            <span>Back to Dashboard</span>
+          </a>
+          <h1
+            class="text-xl sm:text-2xl font-bold text-white flex items-center space-x-2"
+          >
+            <i class="fas fa-envelope-open text-cyan-400"></i>
+            <span class="truncate">Email Message</span>
+          </h1>
+          {% if is_shared_account %}
+          <span
+            class="bg-purple-500/20 text-purple-300 px-2 py-1 rounded-full text-xs flex items-center space-x-1 self-start"
+          >
+            <i class="fas fa-share-alt"></i>
+            <span>Shared</span>
+          </span>
+          {% endif %}
+        </div>
+        <div
+          class="flex items-center justify-between w-full sm:w-auto space-x-4"
+        >
+          <span class="text-slate-300 text-sm flex items-center space-x-2">
+            <i class="fas fa-user-circle"></i>
+            <span class=" sm:inline">{{ current_user.username }}</span>
+          </span>
+          <a
+            href="{{ url_for('logout') }}"
+            class="bg-red-500/20 hover:bg-red-500/30 text-red-300 hover:text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg text-sm font-medium transition-all duration-200 flex items-center space-x-2"
+          >
+            <i class="fas fa-sign-out-alt"></i>
+            <span class="hidden sm:inline">Logout</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Content -->
+  <div class="max-w-7xl mx-auto py-4 sm:py-8 px-3 sm:px-6">
+    <!-- Changed from max-w-6xl to max-w-7xl -->
+    <div class="space-y-4 sm:space-y-6">
+      {% if error %}
+      <div class="glass-effect border border-red-500/30 rounded-xl p-6">
+        <div class="flex items-center space-x-3 text-red-400">
+          <i class="fas fa-exclamation-triangle text-xl"></i>
+          <div>
+            <h3 class="font-semibold">Error Loading Email</h3>
+            <p class="text-red-300 mt-1">{{ error }}</p>
+          </div>
+        </div>
+      </div>
+      {% endif %} {% if email %}
+      <!-- Email Card -->
+      <div class="glass-effect rounded-xl shadow-2xl overflow-hidden">
+        <!-- Email Header - Responsive -->
+        <div
+          class="p-4 sm:p-8 border-b border-white/10 bg-gradient-to-r from-slate-800 to-slate-700"
+        >
+          <div class="flex items-start justify-between">
+            <div class="flex-1 min-w-0">
+              <div class="flex items-start space-x-3 mb-4">
+                <div
+                  class="w-10 h-10 sm:w-12 sm:h-12 bg-gradient-to-r from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-bold text-sm sm:text-lg flex-shrink-0"
+                >
+                  {{ email.from[0] | upper if email.from else '?' }}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h2
+                    class="text-lg sm:text-2xl font-bold text-white mb-1 truncate"
+                  >
+                    {{ email.subject }}
+                  </h2>
+                  <div
+                    class="flex flex-col sm:flex-row sm:items-center space-y-1 sm:space-y-0 sm:space-x-4 text-slate-300 text-xs sm:text-sm"
+                  >
+                    <span class="flex items-center space-x-1">
+                      <i class="fas fa-user"></i>
+                      <span class="truncate">{{ email.from }}</span>
+                    </span>
+                    <span class="flex items-center space-x-1">
+                      <i class="fas fa-clock"></i>
+                      <span>{{ email.date }}</span>
+                    </span>
+                    <span class="flex items-center space-x-1">
+                      <i class="fas fa-folder"></i>
+                      <span class="truncate">{{ email.folder }}</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {% if email.to %}
+              <div
+                class="flex items-center space-x-2 text-slate-300 text-xs sm:text-sm"
+              >
+                <i class="fas fa-users"></i>
+                <span class="font-medium">To:</span>
+                <span class="truncate">{{ email.to }}</span>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <!-- Email Body - Responsive -->
+        <div class="p-4 sm:p-8">
+          {% if email.html_body %}
+          <div class="mb-6 sm:mb-8">
+            <h3
+              class="text-base sm:text-lg font-semibold text-white mb-3 sm:mb-4 flex items-center space-x-2"
+            >
+              <i class="fas fa-code text-cyan-400"></i>
+              <span>HTML Content</span>
+            </h3>
+            <div
+              class="border border-white/20 rounded-xl overflow-hidden bg-white"
+            >
+              <!-- Responsive iframe height -->
+              <iframe
+                srcdoc="{{ email.html_body | e }}"
+                class="w-full h-[400px] sm:h-[600px] border-0"
+                sandbox="allow-same-origin"
+              ></iframe>
+            </div>
+          </div>
+          {% endif %}
+
+              <!-- Plain Text Version -->
+              <div
+                class="{% if email.html_body %}border-t border-white/10 pt-6 sm:pt-8{% endif %}"
+              >
+                {% if email.html_body %}
+                <h3
+                  class="text-base sm:text-lg font-semibold text-white mb-3 sm:mb-4 flex items-center space-x-2"
+                >
+                  <i class="fas fa-file-alt text-cyan-400"></i>
+                  <span>Plain Text Version</span>
+                </h3>
+                {% endif %}
+
+                <div
+                  class="bg-slate-800/50 rounded-lg border border-white/10 overflow-hidden"
+                >
+                  <div
+                    class="flex justify-between items-center p-3 sm:p-4 bg-slate-700/50 border-b border-white/10"
+                  >
+                    <span class="text-slate-300 text-sm font-medium"
+                      >Plain Text Content</span
+                    >
+                    <button
+                      onclick="copyPlainText()"
+                      class="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 hover:text-white px-2 py-1 sm:px-3 sm:py-1 rounded text-xs sm:text-sm transition-all duration-200 flex items-center space-x-1 sm:space-x-2"
+                    >
+                      <i class="fas fa-copy"></i>
+                      <span>Copy</span>
+                    </button>
+                  </div>
+                  <!-- Responsive height for plain text -->
+                  <pre
+                    class="text-slate-200 whitespace-pre-wrap font-mono text-xs sm:text-sm leading-relaxed p-3 sm:p-4 h-64 sm:h-96 overflow-auto"
+                    id="plain-text-content"
+                  >
+{{ email.body }}</pre
+                  >
+                </div>
+              </div>
+            </div>
+
+            {% if email.html_body %}
+          </div>
+          {% endif %}
+        </div>
+
+        <!-- Enhanced Email Headers Section -->
+        <div class="px-4 sm:px-8 py-4 sm:py-6 border-t border-white/10">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between space-y-3 sm:space-y-0 mb-4">
+    <h3 class="text-base sm:text-lg font-semibold text-white flex items-center space-x-2">
+      <i class="fas fa-code-branch text-cyan-400"></i>
+      <span>Complete Raw Email</span>
+    </h3>
+    <div class="flex flex-wrap gap-2">
+      <button
+        onclick="downloadHeaders()"
+        class="bg-green-500/20 hover:bg-green-500/30 text-green-300 hover:text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 flex items-center space-x-2 flex-1 sm:flex-none justify-center"
+      >
+        <i class="fas fa-download"></i>
+        <span>Download</span>
+      </button>
+      <button
+        onclick="toggleHeaders()"
+        id="toggleHeadersBtn"
+        class="bg-slate-600/50 hover:bg-slate-600/70 text-slate-200 hover:text-white px-3 py-2 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-medium transition-all duration-200 flex items-center space-x-2 flex-1 sm:flex-none justify-center"
+      >
+        <i class="fas fa-eye"></i>
+        <span>Show Original</span>
+      </button>
+    </div>
+  </div>
+
+          <div id="headers-content" class="hidden">
+            <div
+              class="bg-slate-800/50 rounded-lg border border-white/10 overflow-hidden"
+            >
+              <div
+                class="flex flex-col sm:flex-row sm:justify-between sm:items-center p-3 sm:p-4 bg-slate-700/50 border-b border-white/10 space-y-2 sm:space-y-0"
+              >
+                <div class="flex items-center space-x-4">
+                  <span class="text-slate-300 text-sm font-medium"
+                    >Complete Raw Email Source</span
+                  >
+                  <span
+                    id="headers-size"
+                    class="text-slate-400 text-xs bg-slate-600/50 px-2 py-1 rounded-full"
+                  ></span>
+                </div>
+                <div class="flex items-center space-x-2">
+                  <button
+                    onclick="searchHeaders()"
+                    class="bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 hover:text-white px-3 py-1 rounded text-sm transition-all duration-200 flex items-center space-x-2"
+                  >
+                    <i class="fas fa-search"></i>
+                    <span>Search</span>
+                  </button>
+                  <button
+                    onclick="copyHeaders()"
+                    class="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 hover:text-white px-3 py-1 rounded text-sm transition-all duration-200 flex items-center space-x-2"
+                  >
+                    <i class="fas fa-copy"></i>
+                    <span>Copy</span>
+                  </button>
+                  <button
+                    onclick="wrapHeaders()"
+                    id="wrapHeadersBtn"
+                    class="bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 hover:text-white px-3 py-1 rounded text-sm transition-all duration-200 flex items-center space-x-2"
+                  >
+                    <i class="fas fa-text-width"></i>
+                    <span>Wrap</span>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Search Bar -->
+              <div
+                id="headers-search"
+                class="hidden p-3 bg-slate-700/30 border-b border-white/10"
+              >
+                <div class="flex items-center space-x-2">
+                  <input
+                    type="text"
+                    id="headers-search-input"
+                    placeholder="Search in headers..."
+                    class="flex-1 bg-slate-600/50 border border-white/20 text-white px-3 py-2 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                  <button
+                    onclick="performSearch()"
+                    class="bg-blue-500 hover:bg-blue-600 text-white px-3 py-2 rounded text-sm transition-all duration-200"
+                  >
+                    <i class="fas fa-search"></i>
+                  </button>
+                  <button
+                    onclick="closeSearch()"
+                    class="bg-slate-600 hover:bg-slate-700 text-white px-3 py-2 rounded text-sm transition-all duration-200"
+                  >
+                    <i class="fas fa-times"></i>
+                  </button>
+                </div>
+                <div
+                  id="search-results"
+                  class="text-slate-400 text-xs mt-2 hidden"
+                >
+                  <span id="search-count">0</span> results found
+                </div>
+              </div>
+
+              <pre
+                id="headers-text"
+                class="text-slate-200 text-xs p-3 sm:p-4 overflow-auto max-h-64 sm:max-h-96 font-mono leading-relaxed"
+              ></pre>
+            </div>
+
+            <!-- Headers Info -->
+            <div class="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+              <div class="bg-slate-700/30 rounded-lg p-3">
+                <div class="flex items-center space-x-2 text-slate-300">
+                  <i class="fas fa-info-circle text-cyan-400"></i>
+                  <span class="font-semibold">What you're seeing:</span>
+                </div>
+                <p class="text-slate-400 mt-1">
+                  Complete raw email source including headers, MIME boundaries,
+                  and encoded content
+                </p>
+              </div>
+              <div class="bg-slate-700/30 rounded-lg p-3">
+                <div class="flex items-center space-x-2 text-slate-300">
+                  <i class="fas fa-code text-green-400"></i>
+                  <span class="font-semibold">Includes:</span>
+                </div>
+                <p class="text-slate-400 mt-1">
+                  All email headers, HTML body, attachments (base64), and MIME
+                  structure
+                </p>
+              </div>
+              <div class="bg-slate-700/30 rounded-lg p-3">
+                <div class="flex items-center space-x-2 text-slate-300">
+                  <i class="fas fa-shield-alt text-yellow-400"></i>
+                  <span class="font-semibold">Useful for:</span>
+                </div>
+                <p class="text-slate-400 mt-1">
+                  Debugging, SPF/DKIM checks, and understanding email structure
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Email Actions - Responsive -->
+        <div
+          class="px-4 sm:px-8 py-4 sm:py-6 border-t border-white/10 bg-slate-800/50"
+        >
+          <div
+            class="flex flex-col sm:flex-row sm:justify-between sm:items-center space-y-4 sm:space-y-0"
+          >
+            <div
+              class="text-slate-400 text-xs sm:text-sm flex flex-col sm:flex-row sm:items-center space-y-2 sm:space-y-0 sm:space-x-4"
+            >
+              <span class="flex items-center space-x-2">
+                <i class="fas fa-id-card"></i>
+                <span class="truncate">Message ID: {{ email.id }}</span>
+              </span>
+              <span class="flex items-center space-x-2">
+                <i
+                  class="fas fa-{{ 'code' if email.html_body else 'file-alt' }}"
+                ></i>
+                <span
+                  >{{ 'HTML' if email.html_body else 'Plain Text' }}
+                  Content</span
+                >
+              </span>
+            </div>
+            <div
+              class="flex flex-col sm:flex-row space-y-2 sm:space-y-0 sm:space-x-3"
+            >
+              <button
+                onclick="deleteMessage('{{ email.id }}')"
+                class="bg-red-500/20 hover:bg-red-500/30 text-red-300 hover:text-white px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center justify-center space-x-2 hover:scale-105 text-sm sm:text-base"
+              >
+                <i class="fas fa-trash"></i>
+                <span>Delete Email</span>
+              </button>
+              <button
+                onclick="window.print()"
+                class="bg-slate-600/50 hover:bg-slate-600/70 text-slate-200 hover:text-white px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center justify-center space-x-2 hover:scale-105 text-sm sm:text-base"
+              >
+                <i class="fas fa-print"></i>
+                <span>Print</span>
+              </button>
+              <a
+                href="{{ url_for('dashboard') }}"
+                class="bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 hover:text-white px-4 py-2 sm:px-6 sm:py-3 rounded-lg font-medium transition-all duration-200 flex items-center justify-center space-x-2 hover:scale-105 text-sm sm:text-base"
+              >
+                <i class="fas fa-inbox"></i>
+                <span>Back to Dashboard</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% elif not error %}
+      <!-- Empty State -->
+      <div class="glass-effect rounded-xl p-12 text-center">
+        <div class="flex flex-col items-center justify-center space-y-4">
+          <i class="fas fa-envelope-open-text text-6xl text-slate-400"></i>
+          <h3 class="text-2xl font-bold text-white">No Email Selected</h3>
+          <p class="text-slate-300 text-lg">
+            Please select an email to view its contents
+          </p>
+          <a
+            href="{{ url_for('dashboard') }}"
+            class="bg-cyan-500 hover:bg-cyan-600 text-white px-8 py-3 rounded-lg font-medium transition-all duration-200 inline-flex items-center space-x-2 mt-4"
+          >
+            <i class="fas fa-arrow-left"></i>
+            <span>Back to Dashboard</span>
+          </a>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<script>
+  // At the top of emails.html, after page load
+  document.addEventListener("DOMContentLoaded", function () {
+    const accountId = new URLSearchParams(window.location.search).get(
+      "account_id"
+    );
+    const isShared = sessionStorage.getItem("isSharedAccount") === "true";
+
+    if (isShared) {
+      // Add a shared account indicator
+      const header = document.querySelector(".page-header");
+      if (header) {
+        const sharedBadge = document.createElement("div");
+        sharedBadge.className =
+          "bg-purple-500/20 text-purple-300 px-3 py-1 rounded-full text-sm flex items-center space-x-1";
+        sharedBadge.innerHTML =
+          '<i class="fas fa-share-alt"></i><span>Shared Account</span>';
+        header.appendChild(sharedBadge);
+      }
+    }
+  });
+
+  function deleteMessage(emailId) {
+    if (
+      !confirm(
+        "Are you sure you want to delete this email? This action cannot be undone."
+      )
+    ) {
+      return;
+    }
+
+    fetch("/api/delete_email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        email_id: emailId,
+        folder: "{{ email.folder if email else 'INBOX' }}",
+        account_id: "{{ account_id }}",
+      }),
+    })
+      .then(function (response) {
+        return response.json();
+      })
+      .then(function (data) {
+        if (data.error) {
+          showNotification("Error deleting email: " + data.error, "error");
+        } else {
+          showNotification("Email deleted successfully!", "success");
+          setTimeout(function () {
+            window.location.href = "{{ url_for('dashboard') }}";
+          }, 1000);
+        }
+      })
+      .catch(function (err) {
+        showNotification("Error deleting email: " + err, "error");
+      });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () {
+    const emailContent = document.querySelector(".glass-effect");
+    if (emailContent) {
+      emailContent.style.opacity = "0";
+      emailContent.style.transform = "translateY(20px)";
+
+      setTimeout(function () {
+        emailContent.style.transition = "all 0.5s ease-out";
+        emailContent.style.opacity = "1";
+        emailContent.style.transform = "translateY(0)";
+      }, 100);
+    }
+  });
+  let headersVisible = false;
+  let isWrapped = false;
+  let searchTerm = "";
+
+  function toggleHeaders() {
+    const headersContent = document.getElementById("headers-content");
+    const toggleBtn = document.getElementById("toggleHeadersBtn");
+    const headersText = document.getElementById("headers-text");
+
+    if (!headersVisible) {
+      // Show headers
+      if (
+        !headersText.textContent ||
+        headersText.textContent.includes("Loading headers")
+      ) {
+        loadHeaders();
+      }
+      headersContent.classList.remove("hidden");
+      headersContent.style.opacity = "0";
+      headersContent.style.transform = "translateY(-10px)";
+
+      setTimeout(() => {
+        headersContent.style.transition = "all 0.3s ease-out";
+        headersContent.style.opacity = "1";
+        headersContent.style.transform = "translateY(0)";
+      }, 50);
+
+      toggleBtn.innerHTML =
+        '<i class="fas fa-eye-slash"></i><span>Hide Original</span>';
+      toggleBtn.classList.remove("bg-slate-600/50", "hover:bg-slate-600/70");
+      toggleBtn.classList.add(
+        "bg-cyan-500/20",
+        "hover:bg-cyan-500/30",
+        "text-cyan-300"
+      );
+      headersVisible = true;
+    } else {
+      // Hide headers
+      headersContent.style.opacity = "0";
+      headersContent.style.transform = "translateY(-10px)";
+
+      setTimeout(() => {
+        headersContent.classList.add("hidden");
+      }, 300);
+
+      toggleBtn.innerHTML =
+        '<i class="fas fa-eye"></i><span>Show Original</span>';
+      toggleBtn.classList.remove(
+        "bg-cyan-500/20",
+        "hover:bg-cyan-500/30",
+        "text-cyan-300"
+      );
+      toggleBtn.classList.add("bg-slate-600/50", "hover:bg-slate-600/70");
+      headersVisible = false;
+    }
+  }
+
+  function loadHeaders() {
+    const headersText = document.getElementById("headers-text");
+    const headersSize = document.getElementById("headers-size");
+
+    // Show loading state
+    headersText.innerHTML =
+      '<div class="flex items-center justify-center py-8"><div class="animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-400"></div><span class="ml-3 text-slate-400">Loading complete email source...</span></div>';
+
+    // Get email data from the page
+    const emailId = '{{ email.id if email else "" }}';
+    const accountId = "{{ account_id }}";
+    const folder = '{{ current_folder if current_folder else "INBOX" }}';
+
+    if (!emailId || !accountId) {
+      headersText.textContent =
+        "Error: Unable to load email source - missing email data";
+      return;
+    }
+
+    // Fetch complete raw email from server
+    fetch(
+      `/api/email_headers?email_id=${encodeURIComponent(
+        emailId
+      )}&account_id=${accountId}&folder=${encodeURIComponent(folder)}`
+    )
+      .then((response) => response.json())
+      .then((data) => {
+        if (data.error) {
+          headersText.textContent = `Error loading email source: ${data.error}`;
+        } else {
+          headersText.textContent = data.headers || "No email source available";
+
+          // Update size indicator
+          if (headersSize && data.headers) {
+            const size = new Blob([data.headers]).size;
+            headersSize.textContent = `${(size / 1024).toFixed(1)} KB`;
+          }
+
+          // Apply syntax highlighting
+          applyHeaderHighlighting(headersText);
+
+          // Apply current wrap setting
+          applyWrapSetting();
+        }
+      })
+      .catch((err) => {
+        headersText.textContent = `Error loading email source: ${err}`;
+      });
+  }
+  function copyHeaders() {
+    const headersText = document.getElementById("headers-text");
+    const textToCopy = headersText.textContent;
+
+    navigator.clipboard
+      .writeText(textToCopy)
+      .then(() => {
+        // Show success feedback
+        const copyBtn = document.querySelector(
+          'button[onclick="copyHeaders()"]'
+        );
+        const originalHtml = copyBtn.innerHTML;
+
+        copyBtn.innerHTML = '<i class="fas fa-check"></i><span>Copied!</span>';
+        copyBtn.classList.remove("bg-cyan-500/20", "text-cyan-300");
+        copyBtn.classList.add("bg-green-500/20", "text-green-300");
+
+        setTimeout(() => {
+          copyBtn.innerHTML = originalHtml;
+          copyBtn.classList.remove("bg-green-500/20", "text-green-300");
+          copyBtn.classList.add("bg-cyan-500/20", "text-cyan-300");
+        }, 2000);
+
+        showNotification("Headers copied to clipboard!", "success");
+      })
+      .catch((err) => {
+        showNotification("Failed to copy headers: " + err, "error");
+      });
+  }
+
+  function applyHeaderHighlighting(element) {
+    const text = element.textContent;
+    if (!text) return;
+
+    // Enhanced syntax highlighting for complete email source
+    const lines = text.split("\n");
+    let highlightedHTML = "";
+
+    lines.forEach((line, index) => {
+      if (line.trim() === "") {
+        highlightedHTML += "\n";
+        return;
+      }
+
+      // Highlight headers (lines ending with colon)
+      if (
+        line.includes(":") &&
+        !line.startsWith(" ") &&
+        !line.startsWith("\t")
+      ) {
+        const colonIndex = line.indexOf(":");
+        const headerName = line.substring(0, colonIndex).trim();
+        const headerValue = line.substring(colonIndex + 1).trim();
+
+        highlightedHTML += `<span class="text-cyan-400 font-semibold">${escapeHtml(
+          headerName
+        )}</span>: <span class="text-slate-200">${escapeHtml(
+          headerValue
+        )}</span>\n`;
+      }
+      // Highlight MIME boundaries
+      else if (
+        line.includes("--") &&
+        (line.includes("boundary=") || line.trim().startsWith("--"))
+      ) {
+        highlightedHTML += `<span class="text-yellow-400 font-semibold">${escapeHtml(
+          line
+        )}</span>\n`;
+      }
+      // Highlight content types
+      else if (
+        line.toLowerCase().includes("content-type") ||
+        line.toLowerCase().includes("content-transfer-encoding")
+      ) {
+        highlightedHTML += `<span class="text-green-400">${escapeHtml(
+          line
+        )}</span>\n`;
+      }
+      // Highlight base64 encoded sections
+      else if (
+        line.trim().length > 50 &&
+        /^[A-Za-z0-9+/=]+$/.test(line.trim())
+      ) {
+        highlightedHTML += `<span class="text-purple-400 opacity-75">${escapeHtml(
+          line
+        )}</span>\n`;
+      } else {
+        highlightedHTML += `<span class="text-slate-300">${escapeHtml(
+          line
+        )}</span>\n`;
+      }
+    });
+
+    element.innerHTML = highlightedHTML;
+  }
+  function applyHeaderHighlighting(element) {
+    const text = element.textContent;
+    if (!text) return;
+
+    // Enhanced syntax highlighting for complete email source
+    const lines = text.split("\n");
+    let highlightedHTML = "";
+
+    lines.forEach((line, index) => {
+      if (line.trim() === "") {
+        highlightedHTML += "\n";
+        return;
+      }
+
+      // Highlight headers (lines ending with colon)
+      if (
+        line.includes(":") &&
+        !line.startsWith(" ") &&
+        !line.startsWith("\t")
+      ) {
+        const colonIndex = line.indexOf(":");
+        const headerName = line.substring(0, colonIndex).trim();
+        const headerValue = line.substring(colonIndex + 1).trim();
+
+        highlightedHTML += `<span class="text-cyan-400 font-semibold">${escapeHtml(
+          headerName
+        )}</span>: <span class="text-slate-200">${escapeHtml(
+          headerValue
+        )}</span>\n`;
+      }
+      // Highlight MIME boundaries
+      else if (
+        line.includes("--") &&
+        (line.includes("boundary=") || line.trim().startsWith("--"))
+      ) {
+        highlightedHTML += `<span class="text-yellow-400 font-semibold">${escapeHtml(
+          line
+        )}</span>\n`;
+      }
+      // Highlight content types
+      else if (
+        line.toLowerCase().includes("content-type") ||
+        line.toLowerCase().includes("content-transfer-encoding")
+      ) {
+        highlightedHTML += `<span class="text-green-400">${escapeHtml(
+          line
+        )}</span>\n`;
+      }
+      // Highlight base64 encoded sections
+      else if (
+        line.trim().length > 50 &&
+        /^[A-Za-z0-9+/=]+$/.test(line.trim())
+      ) {
+        highlightedHTML += `<span class="text-purple-400 opacity-75">${escapeHtml(
+          line
+        )}</span>\n`;
+      } else {
+        highlightedHTML += `<span class="text-slate-300">${escapeHtml(
+          line
+        )}</span>\n`;
+      }
+    });
+
+    element.innerHTML = highlightedHTML;
+  }
+
+  function wrapHeaders() {
+    const headersText = document.getElementById("headers-text");
+    const wrapBtn = document.getElementById("wrapHeadersBtn");
+
+    isWrapped = !isWrapped;
+
+    if (isWrapped) {
+      headersText.style.whiteSpace = "pre-wrap";
+      headersText.style.wordWrap = "break-word";
+      wrapBtn.innerHTML =
+        '<i class="fas fa-text-width"></i><span>No Wrap</span>';
+      wrapBtn.classList.remove("bg-purple-500/20", "text-purple-300");
+      wrapBtn.classList.add("bg-blue-500/20", "text-blue-300");
+    } else {
+      headersText.style.whiteSpace = "pre";
+      headersText.style.wordWrap = "normal";
+      wrapBtn.innerHTML = '<i class="fas fa-text-width"></i><span>Wrap</span>';
+      wrapBtn.classList.remove("bg-blue-500/20", "text-blue-300");
+      wrapBtn.classList.add("bg-purple-500/20", "text-purple-300");
+    }
+  }
+
+  function applyWrapSetting() {
+    const headersText = document.getElementById("headers-text");
+    if (isWrapped) {
+      headersText.style.whiteSpace = "pre-wrap";
+      headersText.style.wordWrap = "break-word";
+    } else {
+      headersText.style.whiteSpace = "pre";
+      headersText.style.wordWrap = "normal";
+    }
+  }
+
+  function searchHeaders() {
+    const searchBar = document.getElementById("headers-search");
+    searchBar.classList.remove("hidden");
+    document.getElementById("headers-search-input").focus();
+  }
+
+  function closeSearch() {
+    const searchBar = document.getElementById("headers-search");
+    searchBar.classList.add("hidden");
+    clearSearchHighlights();
+  }
+
+  function performSearch() {
+    const searchInput = document.getElementById("headers-search-input");
+    const searchTerm = searchInput.value.trim();
+    const headersText = document.getElementById("headers-text");
+
+    if (!searchTerm) {
+      clearSearchHighlights();
+      return;
+    }
+
+    const content = headersText.textContent;
+    const regex = new RegExp(escapeRegex(searchTerm), "gi");
+    let matchCount = 0;
+
+    // Create highlighted version
+    const highlightedContent = content.replace(regex, (match) => {
+      matchCount++;
+      return `<mark class="bg-yellow-500 text-yellow-900 px-1 rounded">${match}</mark>`;
+    });
+
+    headersText.innerHTML = highlightedContent;
+    applyWrapSetting();
+
+    // Update search results
+    const searchResults = document.getElementById("search-results");
+    const searchCount = document.getElementById("search-count");
+    searchCount.textContent = matchCount;
+    searchResults.classList.remove("hidden");
+
+    // Scroll to first match
+    const firstMatch = headersText.querySelector("mark");
+    if (firstMatch) {
+      firstMatch.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }
+
+  function clearSearchHighlights() {
+    const headersText = document.getElementById("headers-text");
+    const searchResults = document.getElementById("search-results");
+    searchResults.classList.add("hidden");
+
+    // Reload the content with original highlighting
+    applyHeaderHighlighting(headersText);
+  }
+
+  function escapeRegex(string) {
+    return string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function copyHeaders() {
+    const headersText = document.getElementById("headers-text");
+    const textToCopy = headersText.textContent;
+
+    navigator.clipboard
+      .writeText(textToCopy)
+      .then(() => {
+        // Show success feedback
+        const copyBtn = document.querySelector(
+          'button[onclick="copyHeaders()"]'
+        );
+        const originalHtml = copyBtn.innerHTML;
+
+        copyBtn.innerHTML = '<i class="fas fa-check"></i><span>Copied!</span>';
+        copyBtn.classList.remove("bg-cyan-500/20", "text-cyan-300");
+        copyBtn.classList.add("bg-green-500/20", "text-green-300");
+
+        setTimeout(() => {
+          copyBtn.innerHTML = originalHtml;
+          copyBtn.classList.remove("bg-green-500/20", "text-green-300");
+          copyBtn.classList.add("bg-cyan-500/20", "text-cyan-300");
+        }, 2000);
+
+        showNotification(
+          "Complete email source copied to clipboard!",
+          "success"
+        );
+      })
+      .catch((err) => {
+        showNotification("Failed to copy email source: " + err, "error");
+      });
+  }
+
+  function downloadHeaders() {
+    const headersText = document.getElementById("headers-text");
+    const textToDownload = headersText.textContent;
+    const emailId = '{{ email.id if email else "email" }}';
+
+    const blob = new Blob([textToDownload], { type: "text/plain" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `email-${emailId}-source.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+
+    showNotification("Email source downloaded!", "success");
+  }
+</script>
+
+<style>
+  .prose-invert {
+    color: #e2e8f0;
+  }
+  .prose-invert pre {
+    background: transparent;
+    padding: 0;
+    border: none;
+  }
+  /* Ensure proper iframe sizing */
+  iframe {
+    min-height: 600px;
+  }
+
+  /* Fix plain text content display */
+  #plain-text-content {
+    height: 24rem; /* 384px - fixed height */
+    min-height: 24rem;
+    max-height: none; /* Remove max-height restriction */
+    overflow: auto;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+
+  /* Make sure the container is wide enough */
+  .max-w-7xl {
+    max-width: 80rem;
+    width: 100%;
+  }
+
+  /* Ensure proper spacing */
+  .h-96 {
+    height: 24rem;
+  }
+
+  /* Fix any potential flexbox issues */
+  .flex-1 {
+    flex: 1 1 0%;
+  }
+
+  .min-w-0 {
+    min-width: 0;
+  }
+  /* Mobile Responsive Styles */
+@media (max-width: 640px) {
+  .glass-effect {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  
+  /* Ensure text doesn't overflow */
+  .truncate-mobile {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  
+  /* Better touch targets */
+  button, a {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  
+  /* Improve scrolling on mobile */
+  .overflow-auto {
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* Fix for very small screens */
+@media (max-width: 360px) {
+  .px-3 {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+  
+  .text-xs {
+    font-size: 0.7rem;
+  }
+}
+
+  /* Standalone message page layout */
+  .gradient-bg {
+    min-height: 100vh;
+    background:
+      radial-gradient(900px 500px at 10% -10%, var(--accent-soft), transparent 60%),
+      var(--bg);
+  }
+  .glass-effect {
+    background: color-mix(in srgb, var(--surface) 96%, transparent);
+  }
+  .flex { display: flex; }
+  .flex-col { flex-direction: column; }
+  .flex-wrap { flex-wrap: wrap; }
+  .flex-1 { flex: 1 1 0%; }
+  .items-start { align-items: flex-start; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .justify-center { justify-content: center; }
+  .w-full { width: 100%; }
+  .min-w-0 { min-width: 0; }
+  .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hidden { display: none !important; }
+  .rounded-xl { border-radius: var(--r-lg); }
+  .rounded-lg { border-radius: var(--r-md); }
+  .rounded-full { border-radius: var(--r-full); }
+  .overflow-hidden { overflow: hidden; }
+  .overflow-auto { overflow: auto; }
+  .border-b { border-bottom: 1px solid var(--border); }
+  .border-t { border-top: 1px solid var(--border); }
+  .px-3 { padding-left: 12px; padding-right: 12px; }
+  .px-4 { padding-left: 16px; padding-right: 16px; }
+  .px-8 { padding-left: 32px; padding-right: 32px; }
+  .py-4 { padding-top: 16px; padding-bottom: 16px; }
+  .py-6 { padding-top: 24px; padding-bottom: 24px; }
+  .py-8 { padding-top: 32px; padding-bottom: 32px; }
+  .p-3 { padding: 12px; }
+  .p-4 { padding: 16px; }
+  .p-6 { padding: 24px; }
+  .p-8 { padding: 32px; }
+  .p-12 { padding: 48px; }
+  .mb-1 { margin-bottom: 4px; }
+  .mb-3 { margin-bottom: 12px; }
+  .mb-4 { margin-bottom: 16px; }
+  .mb-6 { margin-bottom: 24px; }
+  .mt-1 { margin-top: 4px; }
+  .mt-4 { margin-top: 16px; }
+  .text-xs { font-size: 11px; }
+  .text-sm { font-size: 13px; }
+  .text-lg { font-size: 18px; }
+  .text-xl { font-size: 20px; }
+  .text-2xl { font-size: 24px; }
+  .text-6xl { font-size: 48px; }
+  .font-medium { font-weight: 500; }
+  .font-semibold { font-weight: 600; }
+  .font-bold { font-weight: 700; }
+  .text-center { text-align: center; }
+  .text-white { color: #fff; }
+  .text-slate-200 { color: #e2e8f0; }
+  .text-slate-300 { color: #cbd5e1; }
+  .text-slate-400 { color: #94a3b8; }
+  .text-cyan-400 { color: #22d3ee; }
+  .text-red-300 { color: #fca5a5; }
+  .text-red-400 { color: #f87171; }
+  .text-purple-300 { color: #d8b4fe; }
+  .text-green-300 { color: #86efac; }
+  .text-blue-300 { color: #93c5fd; }
+  .bg-white { background: #fff; }
+  .bg-slate-800\\/50 { background: rgba(30,41,59,.5); }
+  .bg-slate-700\\/50 { background: rgba(51,65,85,.5); }
+  .bg-slate-700\\/30 { background: rgba(51,65,85,.3); }
+  .bg-slate-600\\/50 { background: rgba(71,85,105,.5); }
+  .bg-cyan-500\\/20 { background: rgba(6,182,212,.2); }
+  .bg-green-500\\/20 { background: rgba(34,197,94,.2); }
+  .bg-red-500\\/20 { background: rgba(239,68,68,.2); }
+  .bg-purple-500\\/20 { background: rgba(168,85,247,.2); }
+  .bg-blue-500\\/20 { background: rgba(59,130,246,.2); }
+  .space-x-1 > * + * { margin-left: 4px; }
+  .space-x-2 > * + * { margin-left: 8px; }
+  .space-x-3 > * + * { margin-left: 12px; }
+  .space-x-4 > * + * { margin-left: 16px; }
+  .space-y-1 > * + * { margin-top: 4px; }
+  .space-y-2 > * + * { margin-top: 8px; }
+  .space-y-3 > * + * { margin-top: 12px; }
+  .space-y-4 > * + * { margin-top: 16px; }
+  .grid { display: grid; }
+  .gap-2 { gap: 8px; }
+  .gap-4 { gap: 16px; }
+  .grid-cols-1 { grid-template-columns: 1fr; }
+  .border { border: 1px solid var(--border); }
+  .border-white\\/10 { border-color: rgba(255,255,255,.1); }
+  .border-white\\/20 { border-color: rgba(255,255,255,.2); }
+  .self-start { align-self: flex-start; }
+  .flex-shrink-0 { flex-shrink: 0; }
+  .inline-flex { display: inline-flex; }
+  .font-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .leading-relaxed { line-height: 1.625; }
+  .whitespace-pre-wrap { white-space: pre-wrap; }
+
+@media (max-width: 760px) {
+  .gradient-bg { overflow-x: hidden; }
+  .gradient-bg > div:nth-of-type(2) {
+    width: 100%;
+    padding: 12px 10px;
+  }
+  .gradient-bg [class*="px-8"] {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .gradient-bg [class*="py-8"] {
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+  .gradient-bg [class*="p-8"] {
+    padding: 14px;
+  }
+  .gradient-bg .p-12 {
+    padding: 24px 12px;
+  }
+  .gradient-bg .text-2xl,
+  .gradient-bg .sm\:text-2xl {
+    font-size: 18px;
+  }
+  .gradient-bg .text-lg,
+  .gradient-bg .sm\:text-lg {
+    font-size: 16px;
+  }
+  iframe {
+    min-height: 320px;
+  }
+  #plain-text-content {
+    height: 16rem;
+    min-height: 16rem;
+  }
+  .glass-effect {
+    max-width: 100%;
+  }
+  .gradient-bg button,
+  .gradient-bg a {
+    max-width: 100%;
+  }
+}
+</style>
+{% endblock %}

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}MailBox Pro{% endblock %}</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+    <script>
+      // Apply saved theme before paint to avoid flash
+      (function () {
+        try {
+          var t = localStorage.getItem("mbp-theme");
+          if (!t) {
+            t = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+          }
+          document.documentElement.setAttribute("data-theme", t);
+        } catch (e) {}
+      })();
+    </script>
+    {% block head %}{% endblock %}
+  </head>
+  <body>
+    {% block content %}{% endblock %}
+
+    <div class="toast-stack" id="toastStack"></div>
+
+    <script>
+      // ---------- Theme toggle ----------
+      function toggleTheme() {
+        var cur = document.documentElement.getAttribute("data-theme");
+        var next = cur === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        try { localStorage.setItem("mbp-theme", next); } catch (e) {}
+        var icons = document.querySelectorAll(".theme-icon");
+        icons.forEach(function (el) {
+          el.className = "theme-icon fas " + (next === "dark" ? "fa-sun" : "fa-moon");
+        });
+      }
+      document.addEventListener("DOMContentLoaded", function () {
+        var cur = document.documentElement.getAttribute("data-theme");
+        document.querySelectorAll(".theme-icon").forEach(function (el) {
+          el.className = "theme-icon fas " + (cur === "dark" ? "fa-sun" : "fa-moon");
+        });
+      });
+
+      // ---------- Toast ----------
+      function showNotification(message, type) {
+        if (!type) type = "info";
+        var stack = document.getElementById("toastStack");
+        if (!stack) return;
+        var icon = type === "success" ? "fa-check-circle"
+                 : type === "error" ? "fa-exclamation-circle"
+                 : "fa-info-circle";
+        var el = document.createElement("div");
+        el.className = "toast " + type;
+        el.innerHTML =
+          '<i class="toast-icon fas ' + icon + '"></i><span>' + escapeHtml(String(message)) + "</span>";
+        stack.appendChild(el);
+        setTimeout(function () {
+          el.classList.add("leaving");
+          setTimeout(function () { el.remove(); }, 220);
+        }, 4200);
+      }
+
+      // ---------- HTML escape ----------
+      function escapeHtml(unsafe) {
+        return String(unsafe == null ? "" : unsafe)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#039;");
+      }
+
+      // ---------- Helpers ----------
+      function initials(str) {
+        if (!str) return "?";
+        var m = String(str).match(/[A-Za-z0-9]/g);
+        if (!m) return "?";
+        return (m[0] + (m[1] || "")).toUpperCase();
+      }
+      var AVATAR_COLORS = [
+        "#6366f1", "#8b5cf6", "#ec4899", "#ef4444", "#f97316",
+        "#eab308", "#22c55e", "#14b8a6", "#0ea5e9", "#3b82f6"
+      ];
+      function colorFor(str) {
+        var s = String(str || "");
+        var h = 0;
+        for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+        return AVATAR_COLORS[h % AVATAR_COLORS.length];
+      }
+    </script>
+    {% block scripts %}{% endblock %}
+  </body>
+</html>
